@@ -4,6 +4,7 @@
 
 #include <QSignalSpy>
 
+#include "backend.h"
 #include "backup.h"
 #include "cloner.h"
 #include "gitrepo.h"
@@ -299,6 +300,54 @@ private slots:
         QVERIFY(!backup::create({home.path("Vibe"), "../out", "web", {}, false}).ok);
         backup::createRepo(home.path("Vibe/fresh"), "fresh");
         QVERIFY(read(home.path("asked")).split('\n').contains("--private"));
+    }
+
+    // The same, as the window asks for it.
+    void aNewProjectIsMadeInTheVibeFolder() {
+        TestHome home;
+        home.program("gh", "exit 1\n");
+        Backend backend;
+        QSignalSpy created(&backend, &Backend::created), shown(&backend, &Backend::showPage);
+        backend.newProject("fresh", "web", "A try", false);
+        QVERIFY(created.wait(10000));
+        QCOMPARE(created.first().first().toString(), home.path("Vibe/fresh"));
+        QVERIFY(QFileInfo::exists(home.path("Vibe/fresh/.git")));
+        QVERIFY(!QFileInfo::exists(home.path("Vibe/fresh/fresh")));
+        QTRY_COMPARE(shown.size(), 1);
+        QCOMPARE(shown.first(), QVariantList({"project", home.path("Vibe/fresh")}));
+    }
+
+    // Reviewing, committing, moving and moving back, all through what the window calls.
+    void theWindowsActionsReallyHappen() {
+        TestHome home;
+        home.program("gh", "exit 1\n");
+        const QString from = home.path("work/thing"), to = home.path("Vibe/thing");
+        repository(from);
+        write(from + "/yes.txt", "in");
+        write(from + "/no.txt", "out");
+        Backend backend;
+        backend.lookOnce();
+        backend.startReview(from);
+        QTRY_COMPARE(backend.review()["selected"].toInt(), 2);
+        backend.selectFile("no.txt", false);
+        QTRY_COMPARE(backend.review()["check"].toString(), QString("clean"));
+        backend.commit("Add yes", false);
+        QTRY_VERIFY(backend.review().isEmpty());
+        QCOMPARE(runGit(from, {"show", "--format=%s", "--name-only"}).split('\n', Qt::SkipEmptyParts), QStringList({"Add yes", "yes.txt"}));
+
+        backend.setNotes(from, "Keep me");
+        backend.prepareMove(from);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.moveState()["state"].toString(), QString("ready"), 20000);
+        QCOMPARE(backend.moveState()["to"].toString(), to);
+        backend.startMove(true);
+        QTRY_VERIFY_WITH_TIMEOUT(backend.moveState().isEmpty(), 20000);
+        QCOMPARE(QFileInfo(from).symLinkTarget(), to);
+        QCOMPARE(read(to + "/no.txt"), QByteArray("out"));
+        QCOMPARE(backend.store.value(to, "notes").toString(), QString("Keep me"));
+        backend.undoMove();
+        QTRY_COMPARE_WITH_TIMEOUT(backend.store.value(from, "notes").toString(), QString("Keep me"), 20000);
+        QVERIFY(!QFileInfo(from).isSymLink() && !QFileInfo::exists(to));
+        QCOMPARE(read(from + "/no.txt"), QByteArray("out"));
     }
 
     void aServiceRunsTheCommandInTheProject() {

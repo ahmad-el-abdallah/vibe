@@ -47,3 +47,11 @@ Wrap every visible text in `qsTr()` or `tr()`, and counted ones as `qsTr("%Ln fi
 2. `git tag v1.2.3 && git push origin v1.2.3`
 
 `release.yml` runs the tests, builds x86_64 and aarch64 on Debian 12, and publishes them with the source and `SHA256SUMS`. The installer finds the newest release by itself.
+
+## Trying the real thing
+
+The demo changes nothing, so it can't show whether an action works. Before a release, use Vibe on a throwaway repository with a
+home of its own: set `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `XDG_DATA_HOME` to a temp folder and
+`GH_CONFIG_DIR=~/.config/gh`, then clone, commit, push, move, undo, make a new project and start it. For starting projects, link
+`.config/systemd/user` in the temp home to the real one. This found what the tests had missed in 0.1.0: the buttons on messages did
+nothing, and New project made `name/name`.

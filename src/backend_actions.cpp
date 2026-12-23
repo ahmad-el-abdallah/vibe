@@ -1089,7 +1089,7 @@ void Backend::newProject(const QString &name, const QString &type, const QString
     if (demoOnly())
         return;
     const QString folder = store.folder() + "/" + name;
-    work("new", [=] { return backup::create({folder, name, type, description, onGitHub}); }, [this, folder, onGitHub](const backup::Outcome &o) {
+    work("new", [=, parent = store.folder()] { return backup::create({parent, name, type, description, onGitHub}); }, [this, folder, onGitHub](const backup::Outcome &o) {
         const bool made = QFileInfo(folder).isDir();
         if (!o.ok)
             emit notify(o.error, "bad", {}, {});
@@ -1194,8 +1194,11 @@ void Backend::undoMove() {
     if (!last.valid())
         return;
     work("move", [] { const mover::Outcome o = mover::undo(); return backup::Outcome{o.ok, o.error}; }, [this, last](const backup::Outcome &o) {
-        if (o.ok)
+        if (o.ok) {
             store.moveProject(last.to, last.from);
+            if (m_current == last.to)
+                m_openAfterScan = last.from;
+        }
         emit notify(o.ok ? tr("Moved back to %1").arg(util::tilde(last.from)) : o.error, o.ok ? "good" : "bad", {}, {});
         scan();
     });

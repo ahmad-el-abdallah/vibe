@@ -1,5 +1,6 @@
 #include "launcher.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -118,15 +119,20 @@ bool Hyprland::available() {
     return !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") && !proc::find("hyprctl").isEmpty();
 }
 
-bool Hyprland::usesLua() {
-    // Hyprland's newer versions are configured in Lua, and their dispatch
-    // takes a Lua expression instead of the older words.
-    return QFileInfo::exists(util::home() + "/.config/hypr/hyprland.lua");
+// Hyprland's newer versions take a Lua expression, the older ones refuse it and
+// take words. Asking is surer than guessing from the user's settings.
+void Hyprland::dispatch(const QString &lua, const QStringList &words, std::function<void()> done) {
+    auto finished = [done = std::move(done)] { if (done) done(); };
+    proc::start(qApp, {"hyprctl", {"dispatch", lua}, {}, {}, 3000, {}}, [words, finished](const proc::Result &r) {
+        if (r.ok() && r.out.trimmed() == "ok")
+            finished();
+        else
+            proc::start(qApp, {"hyprctl", QStringList{"dispatch"} + words, {}, {}, 3000, {}}, [finished](const proc::Result &) { finished(); });
+    });
 }
 
-QStringList Hyprland::focusWorkspaceCommand(int workspace, bool lua) {
-    return lua ? QStringList{"dispatch", QString("hl.dsp.focus({workspace=\"%1\"})").arg(workspace)}
-               : QStringList{"dispatch", "workspace", QString::number(workspace)};
+void Hyprland::focusWorkspace(int workspace, std::function<void()> done) {
+    dispatch(QString("hl.dsp.focus({workspace=\"%1\"})").arg(workspace), {"workspace", QString::number(workspace)}, std::move(done));
 }
 
 void Hyprland::windows(std::function<void(QList<Window>)> done) {
@@ -153,11 +159,10 @@ int Hyprland::freeWorkspace(const QList<Window> &windows, int preferred, int cur
     return current > 0 ? current : 1;
 }
 
-void Hyprland::focus(int workspace) { proc::launch("hyprctl", focusWorkspaceCommand(workspace, usesLua())); }
+void Hyprland::focus(int workspace) { focusWorkspace(workspace); }
 
 void Hyprland::focusWindow(const QString &cls) {
-    proc::launch("hyprctl", usesLua() ? QStringList{"dispatch", QString("hl.dsp.focus({window=\"class:%1\"})").arg(cls)}
-                                      : QStringList{"dispatch", "focuswindow", "class:" + cls});
+    dispatch(QString("hl.dsp.focus({window=\"class:%1\"})").arg(cls), {"focuswindow", "class:" + cls});
 }
 
 void Hyprland::open(int workspace, const QList<std::function<bool()>> &steps, std::function<void(QStringList)> done) {
@@ -183,7 +188,7 @@ void Hyprland::open(int workspace, const QList<std::function<bool()>> &steps, st
     });
     m_events->connectToServer(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hypr/" + qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE")
                               + "/.socket2.sock", QIODevice::ReadOnly);
-    proc::start(this, {"hyprctl", focusWorkspaceCommand(workspace, usesLua()), {}, {}, 3000, {}}, [this](const proc::Result &) { step(); });
+    focusWorkspace(workspace, [self = QPointer(this)] { if (self) self->step(); });
 }
 
 void Hyprland::step() {

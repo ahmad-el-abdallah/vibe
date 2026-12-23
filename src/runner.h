@@ -66,6 +66,7 @@ private:
     QList<Known> m_projects;
     QHash<QString, State> m_states;
     QHash<QString, QPair<qint64, qint64>> m_cpu; // unit -> last reading (ns, at ms)
+    bool m_portsWanted = false;
     QHash<QString, QSocketNotifier *> m_pids;    // without systemd
     QTimer m_debounce, m_sample;
 };

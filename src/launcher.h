@@ -51,10 +51,10 @@ public:
     void focus(int workspace);
     // Brings Vibe's own window to the front when the compositor would not.
     static void focusWindow(const QString &cls);
-    static QStringList focusWorkspaceCommand(int workspace, bool lua);
-    static bool usesLua();
 
 private:
+    static void dispatch(const QString &lua, const QStringList &words, std::function<void()> done = {});
+    static void focusWorkspace(int workspace, std::function<void()> done = {});
     void step();
     QPointer<QLocalSocket> m_events;
     QList<std::function<bool()>> m_steps;

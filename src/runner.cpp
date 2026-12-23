@@ -203,6 +203,7 @@ void Runner::refresh(std::function<void()> done) {
                     continue;
                 State &state = m_states[project.path];
                 const int port = state.port;
+                const bool wasRunning = state.state == "running";
                 state = State();
                 state.kind = project.kind;
                 state.unit = unit.name;
@@ -213,6 +214,7 @@ void Runner::refresh(std::function<void()> done) {
                 state.enabled = unit.enabled == "enabled";
                 state.canEnable = own || unit.enabled == "enabled" || unit.enabled == "disabled";
                 state.port = project.port ? project.port : unit.running() ? port : 0;
+                m_portsWanted |= own && state.port == 0 && !wasRunning && state.state == "running"; // it may run since before Vibe opened
                 if (unit.cpuNs >= 0 && unit.running()) {
                     const auto last = m_cpu.value(unit.name, {-1, 0});
                     if (last.first >= 0 && now > last.second && unit.cpuNs >= last.first)
@@ -232,6 +234,8 @@ void Runner::refresh(std::function<void()> done) {
         m_systemd->show(system, false, [this, apply, done](const QList<Systemd::Unit> &units) {
             apply(units);
             emit changed();
+            if (std::exchange(m_portsWanted, false))
+                findPorts();
             if (done)
                 done();
         });
