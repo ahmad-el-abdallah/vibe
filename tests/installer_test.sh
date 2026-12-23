@@ -53,6 +53,7 @@ run() { # script, arguments...
   env -i HOME="$home" PATH="$stubs:$base${more_path:+:$more_path}" SHELL=/bin/bash LANG=C.UTF-8 VIBE_RELEASES="file://$dir/releases" VIBE_SOURCE="$dir/code" \
     bash "$@" >"$dir/out" 2>&1 </dev/null
 }
+# shellcheck disable=SC2120
 install() { run "$root/install.sh" --version "$version" "$@"; }
 
 echo "# a first install, and again"
@@ -73,6 +74,7 @@ check "the Folio plugin answers" bash -c "'$home/.local/share/folio/plugins/vibe
 check "the icon is the one in share/" cmp "$root/share/folder-vibe.svg" "$home/.local/share/icons/hicolor/scalable/places/folder-vibe.svg"
 mkdir -p "$home/Vibe/project" && echo mine >"$home/Vibe/project/file"
 check "installs again" install
+# shellcheck disable=SC2088
 check "keeps the folder" said "~/Vibe is already there and stays as it is"
 check "lists every file once" bash -c "[ -z \"\$(sort '$home/.local/share/vibe/installed' | uniq -d)\" ]"
 check "repairs a broken program" bash -c "echo broken >'$home/.local/bin/vibe'"
@@ -144,6 +146,7 @@ check "also when Vibe is removed" test -f "$home/.local/share/folio/plugins/vibe
 echo "# choices"
 new_home choices
 git init -q "$dir/code" && git -C "$dir/code" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x
+# shellcheck disable=SC2088
 check "takes a folder with a hard name" install --folder "~/My \"code\" \$(touch pwned); 100% æ" --source --no-folder-icon
 check "makes exactly that" test -d "$home/My \"code\" \$(touch pwned); 100% æ"
 check "runs nothing in it" bash -c "[ -z \"\$(find '$dir' -name pwned)\" ]"
