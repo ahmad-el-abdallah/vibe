@@ -1,0 +1,58 @@
+name: Release
+
+# Pushing a tag v1.2.3 tests that version, builds it for both processors on
+# Debian 12, so it runs with Qt 6.4 and newer, and publishes it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build for ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build on Debian 12
+        run: |
+          mkdir dist
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" debian:12 bash /src/ci/build-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vibe-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Source and checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          git archive --format=tar.gz --prefix="vibe-$version/" -o "dist/vibe-$version-source.tar.gz" HEAD
+          cd dist
+          sha256sum -- *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Vibe ${GITHUB_REF_NAME#v}"

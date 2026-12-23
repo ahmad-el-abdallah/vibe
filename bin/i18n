@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Bring src/i18n/en.json in step with the texts in the sources.
+
+    bin/i18n            rewrite en.json, and drop what no source uses any more
+    bin/i18n --missing  also print what each language still lacks, as JSON
+"""
+import json
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(__file__).resolve().parent.parent
+folder = root / "src" / "i18n"
+literal = r'"(?:[^"\\]|\\.)*"'
+strings = r"((?:" + literal + r"\s*)+)"
+call = re.compile(r"\b(?:qsTr|tr)\(\s*" + strings + r"|\b(?:QT_TRANSLATE_NOOP|translate)\(\s*" + literal + r"\s*,\s*" + strings)
+
+
+def texts():
+    found = set()
+    for path in sorted([*root.glob("src/*.cpp"), *root.glob("src/*.h"), *root.glob("src/qml/*.qml")]):
+        for match in call.finditer(re.sub(r"(?m)(^|\s)//.*$", "", path.read_text())):
+            parts = re.findall(literal, match[1] or match[2])
+            found.add("".join(json.loads(part) for part in parts))
+    return found
+
+
+def counted(text):
+    return re.search(r"%L?n", text) is not None
+
+
+def main():
+    used = texts()
+    english = json.loads((folder / "en.json").read_text())
+    fresh = {}
+    for text in sorted(used, key=lambda text: (text.lower(), text)):
+        fresh[text] = text if not counted(text) else (
+            old if isinstance(old := english.get(text), dict) else {"one": text, "other": text})
+        if counted(text) and fresh[text]["one"] == text:
+            print("write the one form in en.json:", text, file=sys.stderr)
+    (folder / "en.json").write_text(json.dumps(fresh, ensure_ascii=False, indent=2) + "\n")
+    for path in sorted(folder.glob("*.json")):
+        if path.name == "en.json":
+            continue
+        catalog = json.loads(path.read_text())
+        kept = {key: catalog[key] for key in fresh if key in catalog}
+        path.write_text(json.dumps(kept, ensure_ascii=False, indent=2) + "\n")
+        missing = [key for key in fresh if key not in kept]
+        print(f"{path.stem}: {len(missing)} missing", file=sys.stderr)
+        if "--missing" in sys.argv:
+            print(json.dumps({path.stem: missing}, ensure_ascii=False, indent=1))
+
+
+main()

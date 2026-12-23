@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Vibe
+GenericName=Project manager
+GenericName[ar]=مدير المشاريع
+GenericName[da]=Projektstyring
+GenericName[de]=Projektverwaltung
+GenericName[es]=Gestor de proyectos
+GenericName[fr]=Gestionnaire de projets
+Comment=All your GitHub repositories, cloned into one folder
+Comment[ar]=كل مستودعات GitHub الخاصة بك، منسوخة في مجلد واحد
+Comment[da]=Alle dine GitHub-repositorier, klonet til én mappe
+Comment[de]=Alle deine GitHub-Repositorys, in einen Ordner geklont
+Comment[es]=Todos tus repositorios de GitHub, clonados en una carpeta
+Comment[fr]=Tous vos dépôts GitHub, clonés dans un seul dossier
+Exec=vibe
+Icon=vibe
+Terminal=false
+Categories=Development;
+Keywords=git;github;projects;clone;docker;
+StartupWMClass=vibe
+StartupNotify=true

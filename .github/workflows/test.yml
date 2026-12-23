@@ -1,0 +1,43 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Qt Vibe supports, 6.4, and the newest.
+        image: ["debian:12", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.image }} bash /src/ci/test.sh
+
+  shell:
+    name: Shell scripts (shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning install.sh uninstall.sh bin/build bin/test ci/*.sh tests/*.sh
+
+  install:
+    name: Install on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["archlinux:latest", "debian:12", "ubuntu:24.04", "fedora:latest", "opensuse/tumbleweed", "alpine:latest"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/distro-test.sh ${{ matrix.image }}
+        env:
+          ENGINE: docker

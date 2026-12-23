@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Vibe folder">
+<path d="M40 404V116a36 36 0 0 1 36-36h118a36 36 0 0 1 27 12l35 40h180a36 36 0 0 1 36 36v236a36 36 0 0 1-36 36H76a36 36 0 0 1-36-36z" fill="#2fb457"/>
+<path d="M40 404V212a32 32 0 0 1 32-32h368a32 32 0 0 1 32 32v192a36 36 0 0 1-36 36H76a36 36 0 0 1-36-36z" fill="#82fb9c"/>
+<path d="M206 250l-58 58 58 58M306 250l58 58-58 58" fill="none" stroke="#0b2a14" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
