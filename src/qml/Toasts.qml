@@ -61,7 +61,8 @@ Item {
                         visible: toast.action !== "" && root.words[toast.action] !== undefined
                         text: root.words[toast.action] || ""
                         anchors.verticalCenter: parent.verticalCenter
-                        onClicked: { const a = toast.action, b = toast.argument; list.remove(toast.index); window.act(a, b) }
+                        // Queued first: removing the message destroys this button, and nothing after that runs.
+                        onClicked: { Qt.callLater(window.act, toast.action, toast.argument); list.remove(toast.index) }
                     }
                     IconButton {
                         glyph: "close"; hint: qsTr("Close")

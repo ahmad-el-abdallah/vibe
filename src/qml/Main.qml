@@ -66,7 +66,7 @@ ApplicationWindow {
             const [sheet, path] = startPage.split(":")
             Qt.callLater(ask, sheet, path ? { path: path, fullName: path } : {})
         } else if (startPage.startsWith("project:")) go("project", startPage.slice(8))
-        else if (startPage) go(startPage)
+        else if (startPage in pages.files) go(startPage)
         else if (backend.projects.count === 0 && !backend.hero.path) page = "github"
         body.forceActiveFocus()
     }

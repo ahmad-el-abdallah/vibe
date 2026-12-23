@@ -457,6 +457,19 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
+    // Once the message goes, so does its button: the action must still run.
+    void aMessagesButtonDoesWhatItSays() {
+        Window w("github");
+        QVERIFY(w.window);
+        emit w.backend.notify("Something moved", "good", "settings", {});
+        QTRY_VERIFY(w.find("Something moved"));
+        QTest::qWait(100);
+        QVERIFY(w.click("Settings"));
+        QTRY_COMPARE(w.window->property("page").toString(), QString("settings"));
+        QTRY_VERIFY(!w.find("Something moved"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
 private:
     QTemporaryDir m_home;
 };
