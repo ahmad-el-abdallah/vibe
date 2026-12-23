@@ -18,6 +18,9 @@
 #include <QTextStream>
 #include <QTimer>
 #include <QUrl>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <unistd.h>
 
 #include "backend.h"
@@ -119,6 +122,14 @@ int main(int argc, char *argv[]) {
         args << QString::fromLocal8Bit(argv[i]);
     if (Cli::handles(args))
         return Cli::run(argc, argv);
+
+#ifdef __GLIBC__
+    // Pictures are decoded on several threads, in blocks of many megabytes. By default
+    // glibc keeps such blocks after they are freed, which doubled the window's memory.
+    mallopt(M_ARENA_MAX, 2);
+    mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+    mallopt(M_TRIM_THRESHOLD, 128 * 1024);
+#endif
 
     // What is left opens the window: vibe [--demo[=N]] [--page NAME] [open PROJECT]
     bool demo = false, timing = false, selftest = false;
@@ -256,5 +267,12 @@ int main(int argc, char *argv[]) {
         return drawn ? 0 : 1;
     }
     lookHook(window);
+#ifdef __GLIBC__
+    // Once, when opening has settled: hand back what only starting needed.
+    QTimer::singleShot(6000, &engine, [&engine] {
+        engine.collectGarbage();
+        malloc_trim(0);
+    });
+#endif
     return app.exec();
 }

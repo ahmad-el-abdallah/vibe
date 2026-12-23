@@ -49,3 +49,20 @@ Everything that blocks (`backup`, `mover`, `git::inspect`, `scanner`) runs in `Q
 ## Running a project
 
 A command becomes a systemd **user service** named `vibe-<name>-<hash>`, so it keeps running when Vibe closes, has a log in the journal, and can start with the computer. Without a user systemd it is a detached process with a log file. Compose projects go to `docker compose`; installed system services are asked through D-Bus, where polkit asks for the password.
+
+## Staying light
+
+Measured on a release build, Arch with Qt 6.12, Hyprland, AMD integrated graphics, December 2026:
+
+| What | Target | Measured |
+|---|---|---|
+| Window visible after `vibe`, from cached data | under 0.5 s | 0.19 s (0.31 s with 100 repositories) |
+| CPU when idle | 0%, no polling timers | 0 to 1 clock ticks in 20 s |
+| Memory (PSS) with 100 repositories | under 150 MB | 137 MB |
+| Binary | under 10 MB | 2.8 MB |
+| Discrete GPU | stays asleep | no NVIDIA library or device is opened |
+
+About 75 MB of the memory is shared libraries, mostly the graphics driver (LLVM and Mesa).
+`main.cpp` sets glibc's allocator limits and trims once after opening. Without that, freed
+picture buffers stay in the process and it uses about 255 MB. Measure again after changing how pictures load:
+read `Pss` in `/proc/<pid>/smaps_rollup` some 15 seconds after opening, and `vibe --timing` for the first frame.
