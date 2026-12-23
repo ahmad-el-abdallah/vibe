@@ -6,7 +6,10 @@ Item {
     id: view
     property bool titled: true
     readonly property var log: backend.logs
-    readonly property bool short_: width < 860
+    // By the words' own width: they are longer in some languages and fonts.
+    TextMetrics { id: askSize; font { pixelSize: 14; weight: Font.Medium } text: qsTr("Ask AI about this error") }
+    TextMetrics { id: copySize; font { pixelSize: 14; weight: Font.Medium } text: qsTr("Copy") }
+    readonly property bool short_: width < 420 + askSize.advanceWidth + copySize.advanceWidth + (services.fits ? services.implicitWidth : 130)
 
     RowLayout {
         id: tools
@@ -14,8 +17,9 @@ Item {
         spacing: 8
         Heading { visible: view.titled; text: qsTr("Logs"); font.pixelSize: 16; Layout.rightMargin: 8 }
         Tabs {
-            readonly property bool fits: !view.short_ && view.log.services.length <= 5
-            visible: view.log.services.length > 1 && fits
+            id: services
+            readonly property bool fits: view.log.services.length <= 5
+            visible: view.log.services.length > 1 && fits && !view.short_
             label: qsTr("Service")
             value: view.log.service
             options: [{ text: qsTr("All"), value: "" }].concat(view.log.services.map(s => ({ text: s, value: s })))
