@@ -41,7 +41,7 @@ cat /src/install.sh | bash -s -- --version '"$version"' | grep -v "^ *Get:\|^Unp
 export PATH="$HOME/.local/bin:$PATH"
 vibe --version
 vibe --selftest
-vibe doctor | grep -E "ok +(Git|GitHub CLI|Vibe folder) "
+{ vibe doctor || true; } | tee /dev/stderr | grep -E "ok +(Git|GitHub CLI|Vibe folder) "
 test -d ~/Vibe
 echo "--- again"
 cat /src/install.sh | bash -s -- --version '"$version"' | tail -n 12

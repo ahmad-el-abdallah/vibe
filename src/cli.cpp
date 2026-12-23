@@ -309,7 +309,7 @@ int Cli::doctor(bool json) {
     const bool git = !proc::find("git").isEmpty();
     add("git", "Git", git ? "ok" : "failed", git ? version("git", {"--version"}).section(' ', -1) : "not installed");
     add("gh", "GitHub CLI", gh.status == GitHub::Missing ? "failed" : "ok",
-        gh.status == GitHub::Missing ? "not installed: " + (GitHub::installCommand().download ? QString("run `vibe install-gh`") : GitHub::installCommand().display) : gh.version);
+        gh.status == GitHub::Missing ? "not installed: " + (GitHub::installCommand().download ? QString("run `vibe install-gh`") : GitHub::installCommand().display) : version("gh", {"--version"}).section(' ', 2, 2));
     add("account", "GitHub account", gh.status == GitHub::Connected ? "ok" : "failed",
         gh.status == GitHub::Connected ? "connected as " + gh.login + (gh.offline ? ", offline now" : "") : "not signed in: open Vibe or run `gh auth login`");
     const QFileInfo folder(store.folder());

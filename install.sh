@@ -513,7 +513,7 @@ SVG
   got="$("$bin/$name" --version 2>/dev/null)" && "$bin/$name" --selftest >"$work/selftest" 2>&1 ||
     { cat "$work/selftest"; fail "The installed program does not start."; }
   step 5 "Check" "$got opens and works"
-  "$bin/$name" doctor 2>/dev/null | grep -v '^ok' | sed 's/^/      /'
+  "$bin/$name" doctor 2>/dev/null | grep -v '^ok\|  PATH  ' | sed 's/^/      /'
   path_help
   finished=1
   echo
