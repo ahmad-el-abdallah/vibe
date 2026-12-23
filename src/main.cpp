@@ -135,7 +135,7 @@ int main(int argc, char *argv[]) {
         } else if (arg == "--timing") {
             timing = true;
         } else if (arg == "--page" && i + 1 < args.size()) {
-            page = args[++i];
+            page = args[++i].replace(":~/", ":" + util::home() + "/");
         } else if (arg == "open" && i + 1 < args.size()) {
             project = args[++i];
         } else {

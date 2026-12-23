@@ -5,8 +5,8 @@ TextField {
     id: control
     property string glyph
     implicitHeight: 34
-    leftPadding: glyph ? 34 : 12
-    rightPadding: 12
+    leftPadding: glyph && !window.mirrored ? 34 : 12
+    rightPadding: glyph && window.mirrored ? 34 : 12
     color: theme.foreground
     placeholderTextColor: theme.dim
     selectionColor: theme.accent

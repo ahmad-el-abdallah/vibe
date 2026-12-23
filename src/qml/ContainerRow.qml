@@ -42,7 +42,7 @@ Item {
         Line { width: parent.width }
         HoverHandler { id: over }
         Rectangle { anchors { fill: parent; leftMargin: -8; rightMargin: -8; topMargin: 1 } radius: 6 * theme.round; color: over.hovered ? Qt.alpha(theme.panel, .7) : "transparent" }
-        Dot { id: dot; level: row.item.state === "restarting" || row.item.level === 1 ? 1 : row.item.level === 2 ? 2 : row.item.running ? 3 : 0; anchors.verticalCenter: parent.verticalCenter }
+        Dot { id: dot; level: row.item.state === "restarting" || row.item.level === 1 ? 1 : row.item.level === 2 ? 2 : row.item.running ? 3 : 0; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
         Words { text: row.item.service; color: theme.foreground; font.pixelSize: 13; x: window.mirrored ? parent.width - 30 - width : 30; width: Math.min(implicitWidth, row.wide ? 184 : 200); anchors.verticalCenter: parent.verticalCenter }
         Words { visible: row.wide; text: row.item.image; color: theme.dim; font.pixelSize: 13; x: window.mirrored ? parent.width - 226 - width : 226; width: Math.min(implicitWidth, parent.width - 226 - 510); anchors.verticalCenter: parent.verticalCenter }
         Words { visible: row.wide && row.numbers; text: [row.item.cpu, row.item.memory].filter(t => t).join("   "); color: theme.body; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 415; verticalCenter: parent.verticalCenter } }

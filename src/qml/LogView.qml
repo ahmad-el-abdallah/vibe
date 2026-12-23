@@ -40,6 +40,9 @@ Item {
         border.color: lines.activeFocus ? theme.accent : theme.line
         ListView {
             id: lines
+            // A log reads from the left in every language.
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
             property bool stick: true
             anchors { fill: parent; margins: 1; leftMargin: 15; rightMargin: 4; topMargin: 6; bottomMargin: 6 }
             clip: true

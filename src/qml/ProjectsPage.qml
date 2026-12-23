@@ -12,11 +12,13 @@ Item {
 
     GridView {
         id: grid
+        objectName: "projectGrid"
         readonly property int columns: Math.max(1, Math.floor((page.space + 16) / 266))
-        anchors { fill: parent; leftMargin: page.margin - 6; rightMargin: 3 }
+        anchors { fill: parent; leftMargin: page.margin - 6; rightMargin: 1 }
         cellWidth: Math.floor((page.space + 16) / columns)
         cellHeight: 199
-        leftMargin: 6
+        leftMargin: window.mirrored ? 0 : 6
+        rightMargin: window.mirrored ? 6 : 0
         topMargin: 24
         bottomMargin: 24
         clip: true
@@ -33,7 +35,19 @@ Item {
         Keys.onMenuPressed: if (currentItem) currentItem.openMenu()
         delegate: ProjectCard { width: grid.cellWidth; height: grid.cellHeight; grid: GridView.view }
 
+        // The view must not follow the current card by itself: it would hide the
+        // top of the page as soon as the header finds its height.
+        highlightFollowsCurrentItem: false
+        property bool scrolled: false
+        onMovementStarted: scrolled = true
+        onCurrentIndexChanged: if (activeFocus) {
+            scrolled = currentIndex >= columns
+            if (scrolled) positionViewAtIndex(currentIndex, GridView.Contain); else contentY = originY - topMargin
+        }
+        function backToTop() { if (!scrolled) contentY = originY - topMargin }
+
         header: Item {
+            onHeightChanged: Qt.callLater(grid.backToTop)
             width: page.space
             height: column.implicitHeight + 14
             Column {
@@ -86,19 +100,19 @@ Item {
                         Layout.preferredWidth: parent.wide ? 330 : -1
                         Layout.fillWidth: !parent.wide
                         implicitHeight: needs.implicitHeight
-                        Rectangle { visible: parent.parent.wide; width: 1; height: parent.height; color: theme.line }
+                        Rectangle { visible: parent.parent.wide; anchors.left: parent.left; width: 1; height: parent.height; color: theme.line }
                         Column {
                             id: needs
                             anchors { left: parent.left; leftMargin: parent.parent.wide ? 25 : 0; right: parent.right }
                             spacing: 6
-                            Heading { text: qsTr("Needs attention"); bottomPadding: 6 }
+                            Heading { width: parent.width; text: qsTr("Needs attention"); bottomPadding: 6 }
                             Repeater {
                                 model: backend.attention
                                 delegate: Item {
                                     id: need
                                     required property var item
                                     width: needs.width; height: 28
-                                    Words { text: need.item.text; color: need.item.bad ? theme.bad : theme.body; anchors { left: parent.left; right: needButton.left; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+                                    Words { text: (window.mirrored ? "\u200f" : "") + need.item.text; color: need.item.bad ? theme.bad : theme.body; anchors { left: parent.left; right: needButton.left; rightMargin: 10; verticalCenter: parent.verticalCenter } }
                                     AppButton {
                                         id: needButton
                                         text: need.item.button
@@ -115,7 +129,7 @@ Item {
                 }
                 Item {
                     width: parent.width; height: 34
-                    Heading { text: page.all ? qsTr("Projects") : page.collectionName; font.pixelSize: page.all ? 16 : 24; anchors.verticalCenter: parent.verticalCenter }
+                    Heading { text: page.all ? qsTr("Projects") : page.collectionName; font.pixelSize: page.all ? 16 : 24; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
                     Dropdown {
                         flat: true; implicitHeight: 34
                         visible: grid.count > 1

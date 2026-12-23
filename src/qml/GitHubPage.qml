@@ -48,32 +48,36 @@ Item {
         }
         GridLayout {
             Layout.fillWidth: true; Layout.topMargin: 18
-            columns: page.tableWidth > 1000 ? 4 : page.tableWidth > 700 ? 3 : 1
+            // By the words' own width: they are longer in some languages.
+            readonly property real wide: places.implicitWidth + filters.implicitWidth + 40
+            columns: page.tableWidth > wide + 269 ? 4 : page.tableWidth > wide ? 3 : 1
             columnSpacing: 9; rowSpacing: 10
             AppField {
                 id: search
                 glyph: "search"; placeholderText: qsTr("Filter repositories")
-                Layout.preferredWidth: 260; Layout.fillWidth: page.tableWidth <= 1000; Layout.columnSpan: page.tableWidth > 700 && page.tableWidth <= 1000 ? 3 : 1
+                Layout.preferredWidth: 260; Layout.fillWidth: parent.columns < 4; Layout.columnSpan: parent.columns === 3 ? 3 : 1
                 onTextChanged: backend.setRepoFilter("text", text)
                 Keys.onEscapePressed: text ? text = "" : list.forceActiveFocus()
                 Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason)
             }
             Tabs {
+                id: places
                 label: qsTr("Where the repositories are")
                 value: page.filter.tab
                 options: [{ text: qsTr("All"), value: "all", count: page.counts.all || 0 }, { text: qsTr("On this computer"), value: "here", count: page.counts.here || 0 },
                           { text: qsTr("Not cloned"), value: "missing", count: page.counts.missing || 0 }]
                 onPicked: v => backend.setRepoFilter("tab", v)
             }
-            Item { visible: page.tableWidth > 700; Layout.fillWidth: true }
+            Item { visible: parent.columns > 1; Layout.fillWidth: true }
             Row {
-                Layout.leftMargin: page.tableWidth > 700 ? 0 : -10
+                id: filters
+                Layout.leftMargin: parent.columns > 1 ? 0 : -10
                 spacing: 4
                 AppButton {
                     id: shown
                     flat: true; implicitHeight: 34
                     text: page.filter.visibility === "public" ? qsTr("Public") : page.filter.visibility === "private" ? qsTr("Private") : qsTr("Any visibility")
-                    rightPadding: 34
+                    tail: 21
                     onClicked: shownMenu.popup(shown, 0, height + 4)
                     Glyph { name: "down"; size: 12; color: theme.dim; anchors { right: parent.right; rightMargin: 13; verticalCenter: parent.verticalCenter } }
                     AppMenu {

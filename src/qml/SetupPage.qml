@@ -38,13 +38,14 @@ ScrollPage {
     }
     Column {
         width: Math.min(575, parent.width)
-        x: Math.max(0, Math.min(72 - page.margin, (parent.width - width) / 2))
+        readonly property real start: Math.max(0, Math.min(72 - page.margin, (parent.width - width) / 2))
+        x: window.mirrored ? parent.width - width - start : start
         topPadding: 32
         spacing: 26
-        Image { source: "qrc:/vibe.svg"; width: 72; height: 72; sourceSize: Qt.size(144, 144) }
+        Image { anchors.left: parent.left; source: "qrc:/vibe.svg"; width: 72; height: 72; sourceSize: Qt.size(144, 144) }
         Column {
             width: parent.width; spacing: 6
-            Heading { text: qsTr("Set up Vibe"); font.pixelSize: 28 }
+            Heading { text: qsTr("Set up Vibe"); font.pixelSize: 28; width: parent.width }
             Words { text: qsTr("Three steps, then all your repositories are here."); font.pixelSize: 15; width: parent.width; wrapMode: Text.Wrap }
         }
         Step {

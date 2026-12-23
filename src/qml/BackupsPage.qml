@@ -26,7 +26,7 @@ Item {
             visible: rows.count > 0
             width: parent.width
             topPadding: 26
-            Heading { id: heading; bottomPadding: 10 }
+            Heading { id: heading; width: parent.width; bottomPadding: 10 }
             Repeater {
                 model: section.rows
                 delegate: Item {
@@ -39,7 +39,7 @@ Item {
                     Accessible.name: item.name + ", " + item.text + (item.extra ? ", " + item.extra : "")
                     Line { width: parent.width }
                     Rectangle { anchors { fill: parent; leftMargin: -12; rightMargin: -12; topMargin: 1 } radius: 7 * theme.round; color: row.on ? theme.panel : "transparent" }
-                    Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors.verticalCenter: parent.verticalCenter }
+                    Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
                     Column {
                         spacing: 2
                         anchors { left: pic.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
@@ -94,7 +94,7 @@ Item {
             topPadding: 26
             Item {
                 width: parent.width; height: 30
-                Heading { text: qsTr("Safe") }
+                Heading { anchors.left: parent.left; text: qsTr("Safe") }
                 Words { anchors.right: parent.right; text: qsTr("%Ln projects", "", backend.safe.count); color: theme.dim }
             }
             Grid {
@@ -107,14 +107,14 @@ Item {
                         id: safe
                         required property var item
                         width: (parent.width - 32 * (parent.columns - 1)) / parent.columns; height: 32
-                        Picture { id: small; size: 22; picture: safe.item.picture; fallback: "folder"; anchors.verticalCenter: parent.verticalCenter }
+                        Picture { id: small; size: 22; picture: safe.item.picture; fallback: "folder"; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
                         Words { text: safe.item.name; anchors { left: small.right; leftMargin: 8; right: ago.left; rightMargin: 8; verticalCenter: parent.verticalCenter } }
                         Words { id: ago; text: safe.item.text; color: theme.dim; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
                     }
                 }
             }
         }
-        AppButton { visible: (backend.counts.hiddenBackups || 0) > 0; flat: true; ink: theme.dim; leftPadding: 0; text: qsTr("Show %Ln hidden", "", backend.counts.hiddenBackups || 0); onClicked: backend.hideFromBackups("", false) }
+        AppButton { anchors.left: parent.left; visible: (backend.counts.hiddenBackups || 0) > 0; flat: true; ink: theme.dim; leftPadding: 0; text: qsTr("Show %Ln hidden", "", backend.counts.hiddenBackups || 0); onClicked: backend.hideFromBackups("", false) }
     }
     Rectangle { visible: root.side && root.reviewing; width: 1; anchors { top: parent.top; topMargin: 95; bottom: parent.bottom; bottomMargin: 28; right: review.left } color: theme.line }
     Loader {

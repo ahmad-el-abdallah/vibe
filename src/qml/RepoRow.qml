@@ -32,7 +32,7 @@ Item {
 
     Item {
         anchors { fill: parent; leftMargin: row.margin; rightMargin: row.margin }
-        Picture { id: pic; picture: row.item.picture; fallback: "branch"; anchors.verticalCenter: parent.verticalCenter }
+        Picture { id: pic; picture: row.item.picture; fallback: "branch"; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
         Item {
             id: text
             anchors { left: pic.right; leftMargin: 16; right: parent.right; rightMargin: row.statusWidth + row.pushedWidth + row.languageWidth + 14; top: parent.top; bottom: parent.bottom }
@@ -55,7 +55,7 @@ Item {
             Item {
                 anchors.fill: parent
                 visible: !row.cloning
-                Dot { id: dot; y: row.here || row.item.status === "failed" ? 13 : 22; level: row.item.status === "vibe" ? 3 : row.item.status === "elsewhere" ? 1 : row.item.status === "failed" ? 2 : 0 }
+                Dot { id: dot; anchors.left: parent.left; y: row.here || row.item.status === "failed" ? 13 : 22; level: row.item.status === "vibe" ? 3 : row.item.status === "elsewhere" ? 1 : row.item.status === "failed" ? 2 : 0 }
                 Words {
                     id: where
                     text: row.item.status === "vibe" ? qsTr("In Vibe") : row.item.status === "elsewhere" ? qsTr("Already cloned") : row.item.status === "failed" ? qsTr("Could not clone")

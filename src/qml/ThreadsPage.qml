@@ -33,7 +33,7 @@ Item {
             Line { x: page.margin; width: parent.width - 2 * page.margin }
             Item {
                 anchors { fill: parent; leftMargin: page.margin; rightMargin: page.margin }
-                Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors.verticalCenter: parent.verticalCenter }
+                Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
                 Column {
                     spacing: 2
                     anchors { left: pic.right; leftMargin: 16; right: when.left; rightMargin: 16; verticalCenter: parent.verticalCenter }

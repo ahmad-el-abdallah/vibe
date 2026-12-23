@@ -17,8 +17,10 @@ AbstractButton {
     readonly property real iconRoom: (busy ? 14 : glyph !== "" ? (implicitHeight >= 34 ? 16 : 14) : badge !== "" ? 15 : 0)
     readonly property real gap: text !== "" && iconRoom > 0 ? (implicitHeight >= 40 ? 10 : 8) : 0
     implicitWidth: Math.ceil(iconRoom + gap + (text !== "" ? words.implicitWidth : 0)) + leftPadding + rightPadding
-    leftPadding: text ? (implicitHeight >= 40 ? 18 : implicitHeight >= 34 ? 13 : 10) : (implicitHeight - 16) / 2
-    rightPadding: leftPadding
+    readonly property real side: text ? (implicitHeight >= 40 ? 18 : implicitHeight >= 34 ? 13 : 10) : (implicitHeight - 16) / 2
+    property real tail: 0 // room after the label, for an arrow
+    leftPadding: side + (window.mirrored ? tail : 0)
+    rightPadding: side + (window.mirrored ? 0 : tail)
     font.pixelSize: implicitHeight >= 40 ? 15 : 14
     font.weight: Font.Medium
     focusPolicy: Qt.StrongFocus

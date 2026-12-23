@@ -18,9 +18,9 @@ Needs CMake, a C++20 compiler, and Qt 6.4 or newer: Core, Gui, Qml, Quick, Quick
 
 ```sh
 ./build/vibe --demo --page containers
-./build/vibe --demo --page MoveSheet:$HOME/projects/dotfiles
+./build/vibe --demo --page "MoveSheet:~/projects/dotfiles"
 ./build/vibe --demo --page setup:code            # first run; or setup:install
-./build/vibe --demo --page review:$HOME/Vibe/harbor
+./build/vibe --demo --page "review:~/Vibe/harbor"
 ```
 
 **This repository is public.** Never use a real private repository's name, picture or path in the demo, tests, docs or screenshots.

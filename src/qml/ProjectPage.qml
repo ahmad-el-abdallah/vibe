@@ -17,7 +17,7 @@ ScrollPage {
     RowLayout {
         width: parent.width
         spacing: 16
-        IconButton { glyph: "left"; hint: qsTr("Back"); implicitWidth: 24; onClicked: window.back(); Layout.leftMargin: -4 }
+        IconButton { glyph: window.mirrored ? "right" : "left"; hint: qsTr("Back"); implicitWidth: 24; onClicked: window.back(); Layout.leftMargin: -4 }
         Picture { size: 52; picture: page.project.picture; fallback: "folder" }
         ColumnLayout {
             Layout.fillWidth: true
@@ -152,7 +152,7 @@ ScrollPage {
                             implicitHeight: 30
                             Accessible.role: Accessible.ListItem
                             Accessible.name: modelData.service + ", " + modelData.status
-                            Dot { id: boxDot; level: !box.modelData.running ? (box.modelData.level === 2 ? 2 : 0) : box.modelData.level === 2 ? 2 : box.modelData.level === 1 ? 1 : 3; anchors.verticalCenter: parent.verticalCenter }
+                            Dot { id: boxDot; level: !box.modelData.running ? (box.modelData.level === 2 ? 2 : 0) : box.modelData.level === 2 ? 2 : box.modelData.level === 1 ? 1 : 3; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
                             Words { text: box.modelData.service; anchors { left: boxDot.right; leftMargin: 8; right: port.left; rightMargin: 8; verticalCenter: parent.verticalCenter } }
                             Words { id: port; text: box.modelData.level === 2 ? box.modelData.status : box.modelData.port || qsTr("no port"); color: box.modelData.level === 2 ? theme.bad : theme.dim; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
                             HoverHandler { id: overBox }

@@ -65,6 +65,9 @@ Flickable {
             Layout.fillWidth: true
             implicitHeight: 176
             radius: 7 * theme.round; color: theme.code; border.color: theme.line
+            // Code reads from the left in every language.
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
             Words { id: fileName; x: 15; y: 12; width: parent.width - 30; text: panel.review.file || ""; font.family: monoFont; font.pixelSize: 12; color: theme.faint; elide: Text.ElideMiddle }
             ListView {
                 anchors { fill: parent; leftMargin: 15; rightMargin: 6; topMargin: 40; bottomMargin: 10 }

@@ -41,6 +41,7 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: 28
             Row {
+                anchors.left: parent.left
                 spacing: 8
                 Dropdown { value: box.tool; options: backend.aiTools.map(t => ({ text: t.name, value: t.id })); onPicked: v => { box.tool = v; backend.setAiTool(v) } }
                 Dropdown { visible: (box.project.branches || []).length > 0; value: box.branch || box.project.branch; options: (box.project.branches || []).map(b => ({ text: b, value: b })); onPicked: v => { box.branch = v; if (v !== box.project.branch && box.t3) box.worktree = true } }

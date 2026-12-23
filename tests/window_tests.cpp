@@ -95,6 +95,20 @@ struct Window {
         QCoreApplication::removeTranslator(&translator);
         QGuiApplication::setLayoutDirection(Qt::LeftToRight);
     }
+    // Every text that is shown stays inside the window, from side to side.
+    QStringList outside() const { QStringList found; collectOutside(window->contentItem(), found); return found; }
+    void collectOutside(QQuickItem *item, QStringList &found) const {
+        if (!item->isVisible() || item->opacity() == 0)
+            return;
+        const QString text = item->property("text").toString();
+        if (!text.isEmpty() && item->width() > 0) {
+            const qreal left = item->mapToScene({0, 0}).x(), right = item->mapToScene({item->width(), 0}).x();
+            if (left < -1 || right > window->width() + 1)
+                found << QString("%1: \"%2\" from %3 to %4").arg(page(), text.left(40)).arg(left).arg(right);
+        }
+        for (QQuickItem *child : item->childItems())
+            collectOutside(child, found);
+    }
     QString page() const { return window->property("page").toString(); }
     QQuickItem *find(const QString &text) const { return withText(window->contentItem(), text); }
     bool click(const QString &text) const {
@@ -318,6 +332,8 @@ private slots:
         QTest::newRow("one") << 1 << QSize(900, 600) << QByteArray();
         QTest::newRow("usual") << -1 << QSize(1440, 960) << QByteArray();
         QTest::newRow("small window") << 13 << QSize(900, 600) << QByteArray();
+        QTest::newRow("small window, long words") << 13 << QSize(900, 600) << QByteArray("de");
+        QTest::newRow("smallest window, right to left") << 13 << QSize(900, 600) << QByteArray("ar");
         QTest::newRow("300, 4K") << 300 << QSize(3840, 2160) << QByteArray();
         QTest::newRow("right to left") << -1 << QSize(1200, 800) << QByteArray("ar");
     }
@@ -331,6 +347,7 @@ private slots:
         for (int i = 0; i < 7; ++i) {
             QTest::keyClick(w.window, Qt::Key(Qt::Key_1 + i), Qt::ControlModifier);
             QTest::qWait(60);
+            QVERIFY2(w.outside().isEmpty(), qPrintable(w.outside().join('\n')));
         }
         QCOMPARE(w.page(), QString("backups"));
         QTest::keyClick(w.window, Qt::Key_Comma, Qt::ControlModifier);
@@ -339,10 +356,19 @@ private slots:
             emit w.backend.showPage("project", w.backend.hero()["path"].toString());
             QCOMPARE(w.page(), QString("project"));
             QTest::qWait(100);
+            QVERIFY2(w.outside().isEmpty(), qPrintable(w.outside().join('\n')));
         }
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
+    void projectsStartAtTheTop() {
+        Window w;
+        w.window->resize(900, 600);
+        QTRY_VERIFY(w.find("Start working"));
+        QTest::qWait(200);
+        const qreal picture = w.find("Start working")->mapToScene({0, 0}).y();
+        QVERIFY2(picture > 120 && picture < 260, qPrintable(QString::number(picture)));
+    }
     void everyQuestionOpens_data() {
         QTest::addColumn<QString>("page");
         for (const char *sheet : {"NewProjectSheet", "CloneAllSheet", "ShortcutsSheet", "SignOutSheet", "SignInSheet", "StopAllSheet", "AskLogSheet",

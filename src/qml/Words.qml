@@ -7,5 +7,6 @@ Text {
     font.pixelSize: 14
     textFormat: Text.PlainText
     elide: Text.ElideRight
+    horizontalAlignment: Text.AlignLeft // said, so it follows the layout and not the letters
     verticalAlignment: Text.AlignVCenter
 }

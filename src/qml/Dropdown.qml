@@ -11,13 +11,13 @@ AppButton {
     readonly property var current: { for (const o of options) if (o.value === value) return o; return options.length ? options[0] : null }
 
     text: current ? (current.shown || current.text) : ""
-    rightPadding: leftPadding + 20
+    tail: 20
     onClicked: menu.popup(control, 0, control.height + 4)
     Keys.onDownPressed: click()
     Accessible.role: Accessible.ButtonDropDown
     Glyph {
         name: "down"; size: 12; color: theme.dim
-        anchors { right: parent.right; rightMargin: control.leftPadding - 2; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: control.side - 2; verticalCenter: parent.verticalCenter }
     }
     AppMenu {
         id: menu

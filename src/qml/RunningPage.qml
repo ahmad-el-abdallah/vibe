@@ -6,7 +6,7 @@ ScrollPage {
     id: page
     readonly property var counts: backend.counts
     readonly property bool roomy: width - margin * 2 > 900
-    readonly property var columns: roomy ? ({ port: 654, cpu: 548, memory: 452, time: 346 }) : ({ port: 0, cpu: 0, memory: 400, time: 310 })
+    readonly property var columns: roomy ? ({ port: 654, cpu: 548, memory: 452, time: 346 }) : ({ port: 0, cpu: 0, memory: 436, time: 346 })
     onVisibleChanged: { backend.setLive(visible); if (visible) follow(); else if (window.page !== "logs") backend.stopLogs() }
     Component.onCompleted: if (visible) { backend.setLive(true); follow() }
     function follow() {
@@ -50,7 +50,7 @@ ScrollPage {
             Rectangle { anchors { fill: parent; leftMargin: -12; rightMargin: -12; topMargin: 1 } radius: 7 * theme.round; color: over.hovered ? Qt.alpha(theme.panel, .7) : "transparent" }
             HoverHandler { id: over }
             TapHandler { onTapped: backend.showLogs(row.item.path) }
-            Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors.verticalCenter: parent.verticalCenter }
+            Picture { id: pic; picture: row.item.picture; fallback: "folder"; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
             Column {
                 spacing: 2
                 anchors { left: pic.right; leftMargin: 16; right: parent.right; rightMargin: (page.columns.port || page.columns.memory) + 10; verticalCenter: parent.verticalCenter }

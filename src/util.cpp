@@ -91,7 +91,12 @@ QString ago(const QDateTime &when, bool compact) {
         return (compact ? tr("%1 h") : tr("%1 h ago")).arg(locale.toString(seconds / 3600));
     if (local.date().daysTo(now.date()) == 1)
         return tr("yesterday");
-    return locale.toString(local.date(), local.date().year() == now.date().year() ? "MMM d" : "MMM yyyy");
+    if (local.date().year() != now.date().year())
+        return locale.toString(local.date(), "MMM yyyy");
+    // The day first, except where the language says the month first.
+    const bool monthFirst = locale.language() == QLocale::English || locale.dateFormat(QLocale::ShortFormat).startsWith('M');
+    const bool dotted = locale.dateFormat(QLocale::ShortFormat).contains(QLatin1String("d."));
+    return locale.toString(local.date(), monthFirst ? "MMM d" : dotted ? "d. MMM" : "d MMM");
 }
 
 QString duration(qint64 seconds) {

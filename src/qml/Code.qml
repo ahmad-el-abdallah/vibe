@@ -8,6 +8,8 @@ Rectangle {
     radius: 7 * theme.round
     color: theme.code
     border.color: theme.line
+    LayoutMirroring.enabled: false // commands read from the left in every language
+    LayoutMirroring.childrenInherit: true
     Words {
         id: label
         font.family: monoFont; font.pixelSize: 13

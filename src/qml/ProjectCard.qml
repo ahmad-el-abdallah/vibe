@@ -16,6 +16,7 @@ Item {
 
     Rectangle {
         id: plate
+        anchors.left: parent.left
         width: parent.width - 16; height: 132
         radius: 10 * theme.round
         color: card.item.picture && card.item.picture.oid ? theme.plate(card.item.picture.tint) : theme.panel
@@ -80,11 +81,13 @@ Item {
         x: drag.centroid.scenePosition.x + 8; y: drag.centroid.scenePosition.y + 8
         Drag.hotSpot.x: -8; Drag.hotSpot.y: -8
     }
-    Words { id: name; y: 142; width: plate.width; text: card.item.name; color: theme.foreground; font.weight: Font.Medium }
+    Words { id: name; anchors.left: plate.left; y: 142; width: plate.width; text: card.item.name; color: theme.foreground; font.weight: Font.Medium }
     Row {
+        anchors.left: plate.left
         y: 161; width: plate.width
-        Words { id: what; text: card.item.what + (card.item.what && card.item.note ? " · " : ""); font.pixelSize: 13; color: card.item.crashed ? theme.bad : theme.dim; width: Math.min(implicitWidth, plate.width * .7) }
-        Words { text: card.item.note; font.pixelSize: 13; width: Math.min(implicitWidth, plate.width - what.width); color: card.item.level === 2 ? theme.bad : card.item.level === 1 ? theme.warning : theme.dim }
+        Words { id: what; text: card.item.what; font.pixelSize: 13; color: card.item.crashed ? theme.bad : theme.dim; width: Math.min(implicitWidth, plate.width * .7) }
+        Words { id: dot; text: card.item.what && card.item.note ? " · " : ""; font.pixelSize: 13; color: theme.dim }
+        Words { text: card.item.note; font.pixelSize: 13; width: Math.min(implicitWidth, plate.width - what.width - dot.width); color: card.item.level === 2 ? theme.bad : card.item.level === 1 ? theme.warning : theme.dim }
     }
     ProjectMenu { id: menu; path: card.path; collection: card.item.collection; repo: card.item.repo || ""; inVibe: card.item.inVibe !== false }
 }
