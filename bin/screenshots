@@ -1,0 +1,19 @@
+#!/bin/bash
+# Draws the README's pictures again, from the invented projects of --demo, in the
+# theme this computer uses. Pick a dark one with quiet colours first.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+home="$(mktemp -d)"
+trap 'rmdir "$home" 2>/dev/null || true' EXIT
+shoot() { # file, arguments of vibe
+  local file="$root/docs/images/$1.png"
+  shift
+  env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u DBUS_SESSION_BUS_ADDRESS XDG_STATE_HOME="$home" XDG_CONFIG_HOME="$home" LANG=C.UTF-8 \
+    QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 OMARCHY_LOOK_SCREENSHOT="$file" OMARCHY_LOOK_SIZE=1440x960 "$root/build/vibe" --demo "$@" 2>/dev/null
+  if command -v magick >/dev/null; then magick "$file" -strip +dither -colors 256 PNG8:"$file"; fi
+}
+shoot projects --page projects
+shoot github --page github
+shoot project open harbor
+shoot running --page running
+shoot backups --page "review:$HOME/Vibe/harbor"
