@@ -1,5 +1,8 @@
 // The command line, as a program without a display. `gh` is a script.
+#include <QSignalSpy>
+
 #include "helpers.h"
+#include "pictures.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -63,6 +66,17 @@ private slots:
         write(home.path("Vibe/taken/file"), "mine");
         QCOMPARE(vibe({"clone", "other/taken"}).code, 1);
         QCOMPARE(read(home.path("Vibe/taken/file")), QByteArray("mine"));
+    }
+
+    // Qt aborts when an SVG with text is drawn without a window system, as the commands run.
+    void theCommandsReadNoPictures() {
+        TestHome home;
+        write(home.path("p/README.md"), "![logo](logo.svg)");
+        write(home.path("p/logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><text x='5' y='20'>here</text></svg>");
+        Pictures pictures;
+        QSignalSpy ready(&pictures, &Pictures::ready);
+        pictures.request({home.path("p"), home.path("p"), {}, {}, {}});
+        QVERIFY(!ready.wait(700));
     }
 
     void doctorSaysWhatIsMissing() {

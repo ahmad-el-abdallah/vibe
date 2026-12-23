@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFutureWatcher>
+#include <QGuiApplication>
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -202,6 +203,9 @@ Pictures::Info Pictures::fromJson(const QJsonObject &o) {
 }
 
 void Pictures::request(const Request &request) {
+    // The command line shows no pictures, and Qt aborts when text is drawn without a QGuiApplication.
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return;
     // What was found last time shows at once.
     const QString id = request.path.isEmpty() ? request.fullName + "@" + request.readmeOid : request.path;
     if (!m_info.value(request.key).known && m_index.contains(id)) {
