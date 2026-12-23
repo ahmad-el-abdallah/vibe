@@ -417,6 +417,33 @@ void Runner::setEnabled(const Known &project, bool enabled, std::function<void(Q
     apply();
 }
 
+void Runner::forget(const QString &path, std::function<void(QString)> done) {
+    const QString unit = unitName(path), file = util::home() + "/.config/systemd/user/" + unit;
+    auto clean = [this, path, file, done](const QString &error) {
+        if (error.isEmpty()) {
+            for (const QString &own : {file, scriptPath(path), logFile(path)})
+                QFile::remove(own);
+            m_states.remove(path);
+            if (m_systemd->available(true))
+                systemctl({"daemon-reload"}, true, [](const QString &) {});
+        }
+        refresh();
+        if (done)
+            done(error);
+    };
+    if (m_systemd->available(true) && QFileInfo::exists(file)) {
+        systemctl({"disable", "--now", "--", unit}, true, clean);
+        return;
+    }
+    Known own;
+    own.path = path;
+    own.kind = "command";
+    if (livePid(path))
+        stop(own, clean);
+    else
+        clean({});
+}
+
 proc::Spec Runner::logSpec(const Known &project, int lines) const {
     const QString count = QString::number(lines);
     if (project.kind == "compose") {

@@ -110,6 +110,7 @@ Item {
             if (row.here) list.push({ text: qsTr("Open terminal here"), glyph: "terminal", act: "terminal" }, { text: qsTr("Show files"), glyph: "folder", act: "files" })
             if (row.item.status === "elsewhere") list.push({ text: qsTr("Move to Vibe"), glyph: "move", act: "move" })
             if (row.item.status === "failed") list.push({ text: qsTr("Dismiss the problem"), glyph: "close", act: "dismiss" })
+            if (row.here || row.item.mine) list.push({ text: qsTr("Delete"), glyph: "trash", act: "delete", danger: true })
             return list
         }
         onChosen: e => {
@@ -119,6 +120,7 @@ Item {
             else if (e.act === "terminal") backend.openTerminal(row.item.path)
             else if (e.act === "files") backend.openFiles(row.item.path)
             else if (e.act === "move") window.ask("MoveSheet", { path: row.item.path })
+            else if (e.act === "delete") window.ask("DeleteSheet", { path: row.item.path, fullName: row.item.fullName })
             else if (e.act === "dismiss") backend.cancelClone(row.item.fullName)
         }
     }

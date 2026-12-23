@@ -178,11 +178,36 @@ ScrollPage {
                 Layout.fillWidth: true
                 spacing: 9
                 SectionTitle { text: qsTr("Service"); note: page.service.text || ""; mono: false; noteColor: page.service.failed ? theme.bad : page.service.state === "running" ? theme.good : theme.dim }
-                Words { visible: (page.service.command || "") !== "" && !page.service.approved && !page.service.active; text: qsTr("Found: %1").arg(page.service.command || ""); color: theme.dim; font.pixelSize: 13; Layout.fillWidth: true }
-                Flow {
+                Item {
+                    visible: !!page.service.kind
+                    Layout.fillWidth: true; implicitHeight: 26
+                    Words { id: commandText; text: page.service.approved ? page.service.command : qsTr("Found: %1").arg(page.service.command || ""); color: page.service.approved ? theme.body : theme.dim; font.family: monoFont; font.pixelSize: 13; anchors { left: parent.left; right: change.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        HoverHandler { id: overCommand }
+                        Tip { shown: overCommand.hovered && commandText.truncated; text: page.service.command || "" } }
+                    AppButton { id: change; flat: true; implicitHeight: 24; leftPadding: 6; rightPadding: 6; ink: hovered ? theme.foreground : theme.dim; font.weight: Font.Normal; text: qsTr("Change"); Accessible.name: qsTr("Change how it runs"); anchors { right: parent.right; rightMargin: -6; verticalCenter: parent.verticalCenter } onClicked: backend.askRun(page.path, "save") }
+                }
+                // Without a command there is nothing to start, only a place to write one.
+                Words { visible: !page.service.kind; text: page.project.canOpen ? qsTr("It opens as an app of its own. To run something else, write the command.") : qsTr("Vibe knows no command that runs this project. If it has one, write it here."); color: theme.dim; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                RowLayout {
+                    visible: !page.service.kind
                     Layout.fillWidth: true
                     spacing: 8
-                    AppButton { visible: !page.service.active; glyph: "play"; text: page.service.kind ? qsTr("Start") : qsTr("Set up"); busy: page.service.busy === true; enabled: !busy; onClicked: page.service.kind ? backend.startProject(page.path) : backend.askRun(page.path, "save") }
+                    AppField {
+                        id: runLine
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Command that runs it"); font.family: monoFont; font.pixelSize: 13
+                        function save() { if (text.trim() === "") return; backend.confirmRun(page.path, "command", text, 0, "save"); text = "" }
+                        onAccepted: save()
+                        Keys.onEscapePressed: { text = ""; focus = false }
+                        Connections { target: page; function onPathChanged() { runLine.text = "" } }
+                    }
+                    AppButton { implicitHeight: 34; text: qsTr("Save"); enabled: runLine.text.trim() !== ""; onClicked: runLine.save() }
+                }
+                Flow {
+                    visible: !!page.service.kind || page.service.active === true
+                    Layout.fillWidth: true
+                    spacing: 8
+                    AppButton { visible: !page.service.active; glyph: "play"; text: qsTr("Start"); busy: page.service.busy === true; enabled: !busy; onClicked: backend.startProject(page.path) }
                     AppButton { visible: page.service.active === true; glyph: "stop"; text: qsTr("Stop"); busy: page.service.busy === true; enabled: !busy; onClicked: backend.stopProject(page.path) }
                     AppButton { visible: page.service.active === true; glyph: "restart"; text: qsTr("Restart"); enabled: !page.service.busy; onClicked: backend.restartProject(page.path) }
                     AppButton { visible: !!page.service.kind; glyph: "logs"; text: qsTr("Logs"); onClicked: window.go("logs", page.path) }

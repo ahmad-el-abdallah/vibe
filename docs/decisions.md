@@ -11,3 +11,5 @@
 - **T3 Code threads open by their web address**, because its Linux app has no way to be opened on a thread.
 - **T3 Code can't change a project's path**, so a move leaves a link at the old one by default.
 - **Vibe's code lives in `~/Documents/vibe`**, apart from the projects in `~/Vibe`.
+- **Deleting on GitHub is allowed since 0.1.2**, because the user asked for it. It uses `gh repo delete`, which refuses when private forks would go too. The extra permission (`delete_repo`) is asked for only when it is needed.
+- **A copy that stays loses the deleted remote.** Its old tracking branches would otherwise make Backups call it safely pushed.

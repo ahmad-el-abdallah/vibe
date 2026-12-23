@@ -14,7 +14,8 @@ It is one native program for Linux: C++20 and Qt 6 Quick, no browser engine, no 
 - **Never force.** No force push, `reset --hard`, `clean`, or stash anywhere in the code. Pull is fast-forward only.
 - **Never remove a volume.** `docker compose down` does not exist in Vibe; `composeArguments()` has a test for it.
 - **Never touch the token.** Only `gh` signs in. Vibe never runs `gh auth token`, and keeps none of the output of the sign-in except the one-time code.
-- **Never delete a repository on GitHub**, and never offer to.
+- **Delete only what the user asked for, by name.** A folder goes to the trash, never away for good (`remover.cpp`). A repository on GitHub goes only when it is the user's own and its name was typed out; GitHub goes first, so a refusal leaves the folder alone.
+- **No command, no button.** A project without a known way to run shows a place to write one, and nothing to start or open.
 - **Never run a project's command unasked.** A cloned repository is not trusted code. The command found is shown, and the answer is remembered per project.
 - **Everything from outside is plain text.** README text, repository names and git output are shown with `Text.PlainText`, never as HTML.
 - **Never build a shell line** from a name, path or input. Programs get argument lists (`proc.h`).

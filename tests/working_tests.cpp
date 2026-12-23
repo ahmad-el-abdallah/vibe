@@ -9,11 +9,26 @@
 #include "cloner.h"
 #include "gitrepo.h"
 #include "mover.h"
+#include "remover.h"
 #include "runner.h"
 #include "store.h"
 #include "util.h"
 
 namespace {
+// The trash of a test, too, stays in its temp folder.
+struct TestTrash {
+    explicit TestTrash(const TestHome &home) : m_home(qgetenv("HOME")), m_data(qgetenv("XDG_DATA_HOME")) {
+        qputenv("HOME", home.path().toUtf8());
+        qputenv("XDG_DATA_HOME", home.path("data").toUtf8());
+        QDir().mkpath(home.path("data"));
+    }
+    ~TestTrash() {
+        qputenv("HOME", m_home);
+        m_data.isEmpty() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", m_data);
+    }
+    QByteArray m_home, m_data;
+};
+QJsonObject repoNamed(const QString &fullName) { return {{"fullName", fullName}, {"url", "https://github.com/" + fullName}, {"defaultBranch", "main"}}; }
 QStringList tree(const QString &folder) {
     QStringList list;
     for (QDirIterator it(folder, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories); it.hasNext();)
@@ -348,6 +363,129 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(backend.store.value(from, "notes").toString(), QString("Keep me"), 20000);
         QVERIFY(!QFileInfo(from).isSymLink() && !QFileInfo::exists(to));
         QCOMPARE(read(from + "/no.txt"), QByteArray("out"));
+    }
+
+    void deletingLooksForWhatWouldBeLost() {
+        TestHome home;
+        const QString path = home.path("Vibe/thing");
+        repository(path, "https://github.com/me/thing.git");
+        write(path + "/.gitignore", ".env\n");
+        write(path + "/.env", "A=1\n");
+        repository(path + "/inner");
+        auto ids = [&](const QString &folder) {
+            QStringList list;
+            for (const mover::Finding &f : remover::check(folder, {{}, home.path("Vibe"), {path, path + "/inner"}, false}))
+                list << f.id + (f.level == mover::Finding::Blocking ? "!" : "");
+            return list;
+        };
+        QCOMPARE(ids(path), QStringList({"uncommitted", "commits", "ignored", "projects"}));
+        // Never a folder that holds everything.
+        QCOMPARE(ids(home.path("Vibe")), QStringList{"place!"});
+        QCOMPARE(ids(home.path()), QStringList{"place!"});
+        QCOMPARE(ids(home.path("nothing")), QStringList{"gone!"});
+    }
+
+    void deletesIntoTheTrashAndTakesItBack() {
+        TestHome home;
+        TestTrash trash(home);
+        home.program("gh", "echo \"$*\" >> '" + home.path("asked").toUtf8() + "'\nexit 1\n");
+        const QString path = home.path("Vibe/thing");
+        repository(path);
+        write(path + "/.gitignore", "out\n");
+        write(path + "/work.txt", "mine");
+        const QStringList before = tree(path);
+        Backend backend;
+        backend.lookOnce();
+        backend.setNotes(path, "Keep me");
+        backend.confirmRun(path, "command", "echo hi", 0, "save");
+        QSignalSpy removed(&backend, &Backend::removed), told(&backend, &Backend::notify);
+        backend.prepareRemoval(path);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.removal()["state"].toString(), QString("ready"), 20000);
+        QVERIFY(!backend.removal()["canGitHub"].toBool());
+        QVERIFY(QFileInfo::exists(path)); // asking changes nothing
+        backend.startRemoval(false, true, "thing"); // not on GitHub: nothing happens
+        QCOMPARE(backend.removal()["state"].toString(), QString("ready"));
+        backend.startRemoval(true, false, {});
+        QVERIFY2(removed.wait(20000), qPrintable(backend.removal()["error"].toString()));
+        QVERIFY(!QFileInfo::exists(path));
+        QCOMPARE(tree(home.path("data/Trash/files/thing")), before);
+        QCOMPARE(told.last()[2].toString(), QString("undoRemoval"));
+        // A later project at this path must not start with this one's command.
+        QVERIFY(backend.store.value(path, "run").toObject().isEmpty());
+        QVERIFY(!read(home.path("asked")).contains("delete"));
+
+        backend.undoRemoval(path);
+        QTRY_COMPARE_WITH_TIMEOUT(tree(path), before, 20000);
+        QTRY_COMPARE(backend.store.value(path, "run")["command"].toString(), QString("echo hi"));
+        QCOMPARE(backend.store.value(path, "notes").toString(), QString("Keep me"));
+        QVERIFY(tree(home.path("data/Trash/info")).isEmpty());
+        // Nothing in its place is ever replaced.
+        const remover::Outcome again = remover::trash(path);
+        QVERIFY(again.ok);
+        write(path + "/new.txt", "new");
+        QVERIFY(!remover::restore(again.trashed, path).ok);
+        QCOMPARE(read(path + "/new.txt"), QByteArray("new"));
+        QVERIFY(QFileInfo::exists(again.trashed + "/work.txt"));
+    }
+
+    void deletesOnGitHubOnlyWithItsName() {
+        TestHome home;
+        TestTrash trash(home);
+        const QByteArray asked = home.path("asked").toUtf8();
+        home.program("gh", "echo \"$*\" >> '" + asked + "'\n[ \"$1\" = auth ] && { echo 'Logged in to github.com account me (keyring)'; exit 0; }\n[ -e '" + home.path("allowed").toUtf8() + "' ] && exit 0\n"
+                           "echo 'HTTP 403: needs the \"delete_repo\" scope' >&2\nexit 1\n");
+        const QString path = home.path("Vibe/thing");
+        repository(path, "https://github.com/me/thing.git");
+        util::writeJson(util::cacheDir() + "/repositories.json", {{"login", "me"}, {"repositories", QJsonArray{repoNamed("me/thing"), repoNamed("other/lib")}}});
+        Backend backend;
+        backend.lookOnce();
+        auto deletes = [&] { return read(asked).count("repo delete"); };
+
+        backend.prepareRemoval({}, "other/lib"); // somebody else's
+        QVERIFY(!backend.removal()["canGitHub"].toBool());
+        backend.startRemoval(false, true, "lib");
+        backend.cancelRemoval();
+        backend.prepareRemoval(path, "me/thing");
+        QTRY_COMPARE_WITH_TIMEOUT(backend.removal()["state"].toString(), QString("ready"), 20000);
+        QVERIFY(backend.removal()["canGitHub"].toBool());
+        backend.startRemoval(true, true, "thin");
+        QCOMPARE(deletes(), 0);
+
+        // GitHub refuses: the folder stays, and Vibe knows why.
+        backend.startRemoval(true, true, "thing");
+        QTRY_VERIFY_WITH_TIMEOUT(backend.removal()["refused"].toBool(), 20000);
+        QVERIFY(QFileInfo::exists(path + "/README.md"));
+        QCOMPARE(backend.github.repos.size(), 2);
+
+        write(home.path("allowed"), "");
+        backend.startRemoval(false, true, "thing");
+        QTRY_VERIFY_WITH_TIMEOUT(backend.removal().isEmpty(), 20000);
+        QVERIFY(read(asked).contains("repo delete github.com/me/thing --yes"));
+        QCOMPARE(backend.github.repos.size(), 1);
+        // The copy stays, and no longer counts as safe on GitHub.
+        QVERIFY(QFileInfo::exists(path + "/README.md"));
+        QCOMPARE(runGit(path, {"remote"}), QString());
+    }
+
+    void aProjectRunsOnlyWithACommand() {
+        TestHome home;
+        home.program("gh", "exit 1\n");
+        const QString path = home.path("Vibe/thing");
+        repository(path);
+        write(path + "/package.json", "{\"scripts\": {\"dev\": \"vite\"}}");
+        Backend backend;
+        backend.lookOnce();
+        backend.openProject(path);
+        auto service = [&](const char *key) { return backend.project()["service"].toMap()[key]; };
+        QTRY_COMPARE(service("kind").toString(), QString("command"));
+        QVERIFY(!service("approved").toBool());
+        backend.confirmRun(path, "none", {}, 0, "save");
+        QTRY_VERIFY(service("kind").toString().isEmpty());
+        QVERIFY(!backend.project()["canOpen"].toBool());
+        backend.confirmRun(path, "command", "  ./start.sh --fast ", 0, "save");
+        QTRY_COMPARE(service("command").toString(), QString("./start.sh --fast"));
+        QVERIFY(service("approved").toBool());
+        QVERIFY(backend.project()["canOpen"].toBool());
     }
 
     void aServiceRunsTheCommandInTheProject() {

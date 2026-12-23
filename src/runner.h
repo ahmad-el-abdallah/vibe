@@ -40,6 +40,10 @@ public:
     void restart(const Known &project, std::function<void(QString error)> done = {});
     void setEnabled(const Known &project, bool enabled, std::function<void(QString error)> done = {});
 
+    // Stops what Vibe itself started for this project and takes its service
+    // away again. Other services and containers are left alone.
+    void forget(const QString &path, std::function<void(QString error)> done = {});
+
     void refresh(std::function<void()> done = {});
     void setLive(bool live);
     void setState(const QString &path, const State &state) { m_states.insert(path, state); } // demo mode

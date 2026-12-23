@@ -64,6 +64,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap project READ project NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap review READ review NOTIFY reviewChanged)
     Q_PROPERTY(QVariantMap move READ moveState NOTIFY moveChanged)
+    Q_PROPERTY(QVariantMap removal READ removal NOTIFY removalChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY viewChanged)
     Q_PROPERTY(QString logPath READ logPath NOTIFY logChanged)
     Q_PROPERTY(QVariantList busy READ busyList NOTIFY busyChanged)
@@ -106,6 +107,7 @@ public:
     QVariantMap project() const { return m_project; }
     QVariantMap review() const { return m_review; }
     QVariantMap moveState() const { return m_move; }
+    QVariantMap removal() const { return m_removal; }
     QVariantMap settings() const;
     QString logPath() const { return m_logPath; }
     QVariantList busyList() const { return m_busy; }
@@ -214,6 +216,14 @@ public:
     Q_INVOKABLE void undoMove();
     Q_INVOKABLE void stopForMove();
 
+    // Deleting: the folder goes to the trash, the repository on GitHub for good.
+    Q_INVOKABLE void prepareRemoval(const QString &path, const QString &fullName = {});
+    Q_INVOKABLE void startRemoval(bool folder, bool gitHub, const QString &typedName);
+    Q_INVOKABLE void cancelRemoval();
+    Q_INVOKABLE void stopForRemoval();
+    Q_INVOKABLE void allowRemoval(); // asks GitHub for the permission, in a terminal
+    Q_INVOKABLE void undoRemoval(const QString &path);
+
     Q_INVOKABLE void search(const QString &text);
     Q_INVOKABLE void runResult(int row);
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
@@ -249,6 +259,8 @@ signals:
     void projectChanged();
     void reviewChanged();
     void moveChanged();
+    void removalChanged();
+    void removed(const QString &path);
     void logChanged();
     void busyChanged();
     // kind: info, good, bad. action names what the button in it does.
@@ -278,6 +290,9 @@ private:
     int unpushedCommits(const Local &l) const;
     Status statusOf(const Local &l) const;
     Runner::Known knownRun(const Local &l, bool *approved = nullptr) const;
+    // The project's own app in the menu, unless the user typed a command instead.
+    bool opensDesktop(const Local &l) const;
+    bool canOpen(const Local &l) const { return !knownRun(l).kind.isEmpty() || opensDesktop(l); }
     QDateTime lastWorked(const Local &l) const;
     QString pictureKey(const Local &l) const;
     QString collectionOf(const Local &l) const;
@@ -316,6 +331,8 @@ private:
     void demoReview(const QString &path);
     void demoDiff(const QString &file);
     void demoMove();
+    void demoRemoval();
+    void removeFolder(const QString &path, const QStringList &goneRepo);
     void reviewCheck();
     void doPush(const QString &path);
 
@@ -324,7 +341,7 @@ private:
     Runner m_runner;
     ListModel m_repos, m_projects, m_attention, m_runningList, m_containerList, m_threadList, m_atRisk, m_unconnected, m_safe, m_results;
     LogModel m_logs;
-    QVariantMap m_counts, m_hero, m_project, m_review, m_move, m_filter;
+    QVariantMap m_counts, m_hero, m_project, m_review, m_move, m_removal, m_filter;
     QVariantList m_collections, m_busy;
     QStringList m_languages;
     QString m_diskFree, m_projectSort = "worked", m_collection, m_current, m_logPath;
@@ -348,5 +365,7 @@ private:
     quint64 m_reviewRound = 0;
     QList<git::Change> m_changes;
     QString m_openAfterScan;
+    struct Removed { QString trashed; QStringList goneRepo; QJsonValue run; };
+    QHash<QString, Removed> m_removed; // by path, for as long as Vibe is open
     QFileSystemWatcher m_programs;
 };

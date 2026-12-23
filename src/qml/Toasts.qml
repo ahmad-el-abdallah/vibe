@@ -15,7 +15,7 @@ Item {
         while (list.count > 2) list.remove(0)
         list.append({ text: text, kind: kind, action: action || "", argument: argument || "" })
     }
-    readonly property var words: ({ open: qsTr("Open"), logs: qsTr("Logs"), undoMove: qsTr("Undo"), link: qsTr("Open"), push: qsTr("Push"),
+    readonly property var words: ({ open: qsTr("Open"), logs: qsTr("Logs"), undoMove: qsTr("Undo"), undoRemoval: qsTr("Undo"), link: qsTr("Open"), push: qsTr("Push"),
                                     docker: qsTr("Start"), settings: qsTr("Settings") })
 
     ListModel { id: list }

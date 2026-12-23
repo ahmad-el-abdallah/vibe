@@ -14,9 +14,9 @@ Sheet {
     Component.onCompleted: { command.text = question.command || ""; port.text = question.port ? question.port : ""; if (typed) command.forceActiveFocus() }
     function run() { backend.confirmRun(question.path, kind, command.text, parseInt(port.text) || 0, question.then || ""); close() }
 
-    Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: (question.command ? qsTr("Vibe found this in the project. It has not run anything yet. Run it only if you trust the code.") : qsTr("Vibe found no way to run this project. Write the command you use, for example npm run dev.")) }
+    Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: (question.command ? sheet.question.approved ? qsTr("This is the command Vibe runs for this project.") : qsTr("Vibe found this in the project. It has not run anything yet. Run it only if you trust the code.") : qsTr("Vibe found no way to run this project. Write the command you use, for example npm run dev.")) }
     Flow {
-        visible: (sheet.question.options || []).length > 1
+        visible: (sheet.question.options || []).length > (sheet.question.command ? 1 : 0)
         Layout.fillWidth: true
         spacing: 6
         Repeater {
@@ -34,5 +34,6 @@ Sheet {
         AppField { id: port; Layout.preferredWidth: 100; inputMethodHints: Qt.ImhDigitsOnly; validator: IntValidator { bottom: 0; top: 65535 } placeholderText: qsTr("none"); Accessible.name: qsTr("Port") }
         Words { text: qsTr("Open app shows this port in your browser"); color: theme.dim; font.pixelSize: 13; Layout.fillWidth: true }
     }
+    AppButton { visible: sheet.saving && (!!question.command || question.opens === true); flat: true; ink: theme.dim; leftPadding: 0; text: qsTr("This project does not run"); onClicked: { backend.confirmRun(question.path, "none", "", 0, "save"); sheet.close() } }
     SheetButtons { id: confirm; note: sheet.saving ? "" : qsTr("You are asked only this once"); confirm: sheet.saving ? qsTr("Save") : qsTr("Run"); glyph: sheet.saving ? "" : "play"; ready: command.text.trim() !== "" || sheet.saving; onCancelled: sheet.close(); onConfirmed: sheet.run() }
 }

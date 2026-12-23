@@ -32,8 +32,8 @@ QString linkTarget(const QString &path) {
     return n > 0 ? QFile::decodeName(QByteArray(target, n)) : QString();
 }
 
-// Renames without ever replacing what is at the new name, even if it appears
-// in the last moment.
+} // namespace
+
 int renameNew(const QString &from, const QString &to) {
     const QByteArray a = QFile::encodeName(from), b = QFile::encodeName(to);
     if (::syscall(SYS_renameat2, AT_FDCWD, a.constData(), AT_FDCWD, b.constData(), 1 /* RENAME_NOREPLACE */) == 0)
@@ -46,6 +46,8 @@ int renameNew(const QString &from, const QString &to) {
         return EEXIST;
     return ::rename(a.constData(), b.constData()) == 0 ? 0 : errno;
 }
+
+namespace {
 
 QByteArray hashOf(const QString &path) {
     QFile file(path);
@@ -100,6 +102,30 @@ QList<Process> processesIn(const QString &folder) {
     return found;
 }
 
+QStringList containersUsing(const QString &folder, const Situation &situation, bool running) {
+    QStringList names;
+    for (const Container &container : situation.containers) {
+        bool uses = util::inside(QDir::cleanPath(container.workingDir), folder);
+        for (const QString &mount : container.mounts)
+            uses |= util::inside(mount, folder);
+        if (uses && container.running() == running)
+            names << container.service;
+    }
+    return names;
+}
+
+QStringList unitsNaming(const QString &folder) {
+    QStringList units;
+    const QByteArray needle = folder.toUtf8();
+    for (const QString &place : {QString("/etc/systemd/system"), QString("/etc/systemd/user"), util::home() + "/.config/systemd/user"})
+        for (QDirIterator it(place, {"*.service", "*.timer", "*.path", "*.mount", "*.conf"}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
+            const QString file = it.next();
+            if (util::readFile(file, 256 * 1024).contains(needle) && !units.contains(QFileInfo(file).fileName()))
+                units << QFileInfo(file).fileName();
+        }
+    return units;
+}
+
 QList<Finding> check(const QString &from, const QString &to, const Situation &situation, const std::atomic<bool> *cancel) {
     QList<Finding> found;
     auto stopped = [&] { return cancel && cancel->load(); };
@@ -137,14 +163,7 @@ QList<Finding> check(const QString &from, const QString &to, const Situation &si
     }
 
     // Containers
-    QStringList running, stoppedOnes;
-    for (const Container &container : situation.containers) {
-        bool uses = util::inside(QDir::cleanPath(container.workingDir), from);
-        for (const QString &mount : container.mounts)
-            uses |= util::inside(mount, from);
-        if (uses)
-            (container.running() ? running : stoppedOnes) << container.service;
-    }
+    const QStringList running = containersUsing(from, situation, true), stoppedOnes = containersUsing(from, situation, false);
     if (!running.isEmpty())
         found << Finding{Finding::Blocking, "containers", tr("%Ln running containers use this folder", int(running.size())),
                          tr("Stop them first: %1").arg(running.mid(0, 6).join(", "))};
@@ -158,14 +177,7 @@ QList<Finding> check(const QString &from, const QString &to, const Situation &si
                          tr("If some use this folder, the link below keeps them working.")};
 
     // systemd
-    QStringList units;
-    const QByteArray needle = from.toUtf8();
-    for (const QString &folder : {QString("/etc/systemd/system"), QString("/etc/systemd/user"), util::home() + "/.config/systemd/user"})
-        for (QDirIterator it(folder, {"*.service", "*.timer", "*.path", "*.mount", "*.conf"}, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
-            const QString file = it.next();
-            if (util::readFile(file, 256 * 1024).contains(needle) && !units.contains(QFileInfo(file).fileName()))
-                units << QFileInfo(file).fileName();
-        }
+    const QStringList units = unitsNaming(from);
     if (!units.isEmpty())
         found << Finding{Finding::Warning, "units", tr("%Ln system services use the old path", int(units.size())), units.mid(0, 4).join(", ")};
 

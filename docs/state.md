@@ -1,11 +1,11 @@
 # State
 
-Vibe never writes into a project, except what the user asks for: a commit, a new project's first files, or an HTTPS address for a remote.
+Vibe never writes into a project, except what the user asks for: a commit, a new project's first files, an HTTPS address for a remote, or taking out a remote whose repository was just deleted on GitHub.
 
 | Path | Contents |
 |---|---|
 | `~/.config/vibe/config.json` | Settings: `folder`, `aiTool`, `editor`, `corners`, `collections`, extra folders to search, hidden backups |
-| `~/.config/vibe/projects.json` | Per project, by path: notes, saved commands, the run command that was agreed to, desk, collection |
+| `~/.config/vibe/projects.json` | Per project, by path: notes, saved commands, the run command that was agreed to (kind `none`: the user said it does not run; `typed`: it wins over an installed app), desk, collection |
 | `~/.cache/vibe/repositories.json` | The last list from GitHub |
 | `~/.cache/vibe/projects.json` | What was last seen on this computer |
 | `~/.cache/vibe/` (pictures) | README pictures by git blob id, scaled down |

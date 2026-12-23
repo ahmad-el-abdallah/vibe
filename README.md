@@ -60,6 +60,8 @@ If another program is already called `vibe`, it is never touched: the installer 
 And also:
 
 - **Move to Vibe** moves an existing clone after checking what uses it, leaves a link behind, and can be undone.
+- **Any run command.** Vibe finds how most projects run; for the others, write the command on the project's page. What has no command shows nothing to start.
+- **Delete** a project from its menu: the folder goes to the trash after a look at what is only there, and the repository on GitHub too if you say so.
 - **New project** makes a folder with git, a README and a `.gitignore`, and a private GitHub repository if you like.
 - **AI tools:** T3 Code, Claude Code, Codex or OpenCode, whichever is installed. Without one, these buttons are not there.
 - **Follows your desktop:** light or dark, the Omarchy theme and language live, and reduced motion. English, Danish, German and Arabic.
@@ -68,7 +70,7 @@ And also:
 
 - It never reads, stores or logs your GitHub token. `gh` keeps the sign-in.
 - It never overwrites a folder, forces a push, resets, cleans or stashes, and it never removes a Docker volume.
-- It never deletes a repository on GitHub, and has no button for it.
+- It never deletes a folder for good: it goes to the trash, with an Undo. It deletes a repository on GitHub only if it is yours and you type its name.
 - It never runs anything from a project by itself.
 
 ## Shortcuts

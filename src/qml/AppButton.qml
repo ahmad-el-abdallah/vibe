@@ -6,10 +6,11 @@ AbstractButton {
     property string glyph
     property bool primary: false
     property bool flat: false
+    property bool danger: false      // it takes something away
     property bool busy: false
     property bool large: false
     property string badge            // T3 instead of an icon
-    property color ink: primary ? theme.accentForeground : flat ? theme.body : theme.foreground
+    property color ink: danger ? theme.background : primary ? theme.accentForeground : flat ? theme.body : theme.foreground
     property string hint
 
     implicitHeight: 28
@@ -33,7 +34,8 @@ AbstractButton {
 
     background: Rectangle {
         radius: (control.implicitHeight >= 40 ? 8 : 6) * theme.round
-        color: control.primary ? (control.down ? Qt.darker(theme.accent, 1.15) : control.hovered ? Qt.lighter(theme.accent, 1.06) : theme.accent)
+        color: control.danger ? (control.down ? Qt.darker(theme.bad, 1.15) : control.hovered ? Qt.lighter(theme.bad, 1.06) : theme.bad)
+             : control.primary ? (control.down ? Qt.darker(theme.accent, 1.15) : control.hovered ? Qt.lighter(theme.accent, 1.06) : theme.accent)
              : control.flat ? (control.down || control.hovered ? theme.button : "transparent")
              : control.down ? theme.outline : control.hovered ? theme.buttonHover : theme.button
         FocusRing { corner: parent.radius; shown: control.visualFocus }

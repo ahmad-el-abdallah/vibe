@@ -6,7 +6,7 @@ main.cpp ── Cli (no display) ──────────────┐
    └─ QML (src/qml) ── Backend ── GitHub · Cloner · scanner · matcher · gitrepo
                           │        Docker · Systemd · Runner · detect
                           │        Pictures/readme · AiTools · Launcher/Hyprland
-                          │        backup · redact · mover
+                          │        backup · redact · mover · remover
                           └─ Store (settings, notes)   Theme · Translator
 ```
 
@@ -18,7 +18,7 @@ main.cpp ── Cli (no display) ──────────────┐
 | `backend_actions.cpp` | What happens when a button is pressed, and search |
 | `github.*` | Everything asked of `gh`: sign-in, repositories, states of branches and checks |
 | `scanner.*`, `gitrepo.*`, `remoteurl.*`, `matcher.*` | Find git folders, read them, and pair them with repositories by **every** remote |
-| `cloner.*`, `mover.*`, `backup.*` | The three things that change files: clone, move, commit and push |
+| `cloner.*`, `mover.*`, `backup.*`, `remover.*` | The things that change files: clone, move, commit and push, put in the trash |
 | `detect.*`, `runner.*`, `systemd.*`, `docker.*` | How a project runs, running it, and watching it |
 | `readme.*`, `pictures.*` | The first real picture of a README, checked, scaled and cached |
 | `aitools.*`, `launcher.*` | T3 Code and the terminal tools; terminal, editor, files, browser; Hyprland workspaces |

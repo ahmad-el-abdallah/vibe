@@ -54,6 +54,7 @@ ApplicationWindow {
         else if (action === "docker") backend.setDocker(true)
         else if (action === "settings") go("settings")
         else if (action === "undoMove") backend.undoMove()
+        else if (action === "undoRemoval") backend.undoRemoval(argument)
         else if (action === "link") backend.openUrl(argument)
         else if (action === "hide") backend.hideFromBackups(argument)
     }
@@ -82,6 +83,7 @@ ApplicationWindow {
         function onRunQuestion(question) { window.ask("RunSheet", { question: question }) }
         function onPushQuestion(question) { window.ask("PushSheet", { question: question }) }
         function onShowPage(page, argument) { search.close(); sheets.close(); window.go(page, argument) }
+        function onRemoved(path) { if (window.page === "project" && window.pageArgument === path) window.back() }
         function onRaiseRequested() { window.show() }
         function onOpenSearchItem(what, argument) {
             if (what === "new") window.ask("NewProjectSheet")

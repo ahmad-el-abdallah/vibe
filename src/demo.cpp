@@ -286,6 +286,16 @@ void Backend::demoDiff(const QString &file) {
     emit reviewChanged();
 }
 
+void Backend::demoRemoval() {
+    auto row = [](const char *id, const QString &title, const QString &detail, int level) { return QVariantMap{{"id", id}, {"title", title}, {"detail", detail}, {"level", level}}; };
+    m_removal["state"] = "ready";
+    if (!m_removal["path"].toString().isEmpty())
+        m_removal["findings"] = QVariantList{row("uncommitted", "2 uncommitted changes", "They are only in this folder.", 1),
+                                             row("ignored", "1 file with settings that git ignores", ".env", 1),
+                                             row("service", "It is running now", "Vibe stops it first.", 1)};
+    emit removalChanged();
+}
+
 void Backend::demoMove() {
     auto row = [](const char *id, const QString &title, const QString &detail, int level) { return QVariantMap{{"id", id}, {"title", title}, {"detail", detail}, {"level", level}}; };
     m_move["state"] = "ready";

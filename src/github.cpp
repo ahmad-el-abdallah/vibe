@@ -415,6 +415,29 @@ void GitHub::countBehind(const QString &fullName, const QString &commit, const Q
     });
 }
 
+void GitHub::remove(const QString &fullName, std::function<void(QString, bool)> done) {
+    if (status != Connected || !plainName(fullName)) {
+        done(tr("Sign in to GitHub first."), false);
+        return;
+    }
+    // gh itself refuses when private forks of others would go with it.
+    proc::start(this, {"gh", {"repo", "delete", "github.com/" + fullName, "--yes"}, {}, {}, 60000, {}},
+                [this, fullName, done = std::move(done)](const proc::Result &r) {
+        if (!r.ok()) {
+            const QString text = QString::fromUtf8(r.err);
+            const bool refused = text.contains("delete_repo");
+            done(refused ? tr("GitHub has not allowed Vibe to delete repositories yet.")
+                 : r.timedOut || looksOffline(text) ? tr("GitHub can't be reached. Check your internet connection and try again.") : r.error(), refused);
+            return;
+        }
+        repos.removeIf([&](const Repo &repo) { return repo.fullName.compare(fullName, Qt::CaseInsensitive) == 0; });
+        states.remove(fullName.toLower());
+        saveCache();
+        done({}, false);
+        emit reposChanged();
+    });
+}
+
 void GitHub::resolveRenames(const QStringList &names) {
     if (status != Connected)
         return;

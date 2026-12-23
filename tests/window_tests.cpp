@@ -372,7 +372,7 @@ private slots:
     void everyQuestionOpens_data() {
         QTest::addColumn<QString>("page");
         for (const char *sheet : {"NewProjectSheet", "CloneAllSheet", "ShortcutsSheet", "SignOutSheet", "SignInSheet", "StopAllSheet", "AskLogSheet",
-                                  "CollectionSheet", "DockerSheet", "CreateRepoSheet", "HttpsSheet", "MoveSheet", "CloneSheet"})
+                                  "CollectionSheet", "DockerSheet", "CreateRepoSheet", "HttpsSheet", "MoveSheet", "DeleteSheet", "CloneSheet"})
             QTest::newRow(sheet) << QString(sheet);
         QTest::newRow("install gh") << "setup:install";
         QTest::newRow("sign in") << "setup:code";
@@ -454,6 +454,47 @@ private slots:
         QTRY_VERIFY(w.find("Also create a private repository on GitHub"));
         QTest::keyClick(w.window, Qt::Key_Escape);
         QTRY_VERIFY(!w.find("Also create a private repository on GitHub"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    // On GitHub it is for good: only with the name typed out.
+    void deletingOnGitHubAsksForTheName() {
+        Window w("DeleteSheet:vibe-demo/old-portfolio");
+        QVERIFY(w.window);
+        QTRY_VERIFY(w.find("Type old-portfolio to delete it on GitHub"));
+        QVERIFY(!w.find("Move the folder to the trash"));
+        QQuickItem *button = w.find("Delete");
+        QVERIFY(button && !button->isEnabled());
+        w.type("old-portfoli");
+        QTest::qWait(50);
+        QVERIFY(!button->isEnabled());
+        w.type("o");
+        QTRY_VERIFY(button->isEnabled());
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_VERIFY(!w.find("Type old-portfolio to delete it on GitHub"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    // Without a command there is a place to write one, and nothing to start.
+    void onlyWhatRunsCanBeStarted() {
+        Window w;
+        QVERIFY(w.window);
+        QString without, with;
+        for (int i = 0; i < w.backend.projects()->count(); ++i) {
+            const QVariantMap p = w.backend.projects()->get(i);
+            if (!p["running"].toBool() && !p["crashed"].toBool())
+                (p["canOpen"].toBool() ? with : without) = p["path"].toString();
+        }
+        QVERIFY(!without.isEmpty() && !with.isEmpty());
+        QMetaObject::invokeMethod(w.window, "go", Q_ARG(QVariant, "project"), Q_ARG(QVariant, without));
+        QTRY_VERIFY(w.find("Vibe knows no command that runs this project. If it has one, write it here."));
+        for (const char *text : {"Start", "Open app", "Logs"})
+            if (QQuickItem *item = w.find(text); item && item->mapToScene({0, 0}).x() > w.window->width() / 4)
+                QFAIL(text);
+        QMetaObject::invokeMethod(w.window, "go", Q_ARG(QVariant, "project"), Q_ARG(QVariant, with));
+        QTRY_VERIFY(w.find("Start"));
+        QVERIFY(w.find("Change"));
+        QVERIFY(!w.find("Vibe knows no command that runs this project. If it has one, write it here."));
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 

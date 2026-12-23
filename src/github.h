@@ -68,6 +68,9 @@ public:
     void countBehind(const QString &fullName, const QString &commit, const QString &branch);
     QHash<QString, int> behind; // "owner/name branch commit" -> commits
 
+    // For good, on GitHub. refused: the sign-in isn't allowed to delete.
+    void remove(const QString &fullName, std::function<void(QString error, bool refused)> done);
+
     // Old names of renamed repositories -> their name now.
     void resolveRenames(const QStringList &fullNames);
     QHash<QString, QString> renames;

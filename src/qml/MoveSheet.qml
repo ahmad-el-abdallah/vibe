@@ -24,27 +24,7 @@ Sheet {
         }
     }
     Words { visible: sheet.move.state === "checking"; text: qsTr("Checking what uses this folder"); color: theme.dim }
-    Column {
-        Layout.fillWidth: true
-        Repeater {
-            model: sheet.move.findings || []
-            delegate: Item {
-                id: finding
-                required property var modelData
-                width: parent.width; height: words.implicitHeight + 22
-                Line { width: parent.width }
-                Glyph { id: mark; name: finding.modelData.level === 0 ? "check" : "warning"; color: finding.modelData.level === 0 ? theme.good : finding.modelData.level === 1 ? theme.warning : theme.bad; anchors { left: parent.left; top: parent.top; topMargin: 12 } }
-                Column {
-                    id: words
-                    anchors { left: mark.right; leftMargin: 14; right: parent.right; top: parent.top; topMargin: 11 }
-                    spacing: 3
-                    Words { width: parent.width; text: finding.modelData.title; color: finding.modelData.level === 2 ? theme.bad : theme.foreground; wrapMode: Text.Wrap }
-                    Words { width: parent.width; visible: text !== ""; text: finding.modelData.detail; color: theme.dim; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 4 }
-                }
-            }
-        }
-        Line { width: parent.width; visible: (sheet.move.findings || []).length > 0 }
-    }
+    Findings { Layout.fillWidth: true; findings: sheet.move.findings || [] }
     AppButton { visible: sheet.move.canStop === true; text: qsTr("Stop it first"); glyph: "stop"; onClicked: backend.stopForMove() }
     Row {
         spacing: 9

@@ -359,8 +359,11 @@ Runner::Known Backend::knownRun(const Local &l, bool *approved) const {
     known.path = l.path;
     known.composeFile = l.info.composeFile;
     const QJsonObject saved = store.value(l.path, "run").toObject();
+    const bool never = saved["kind"].toString() == "none"; // the user said it does not run
     if (approved)
-        *approved = !saved.isEmpty();
+        *approved = !saved.isEmpty() && !never;
+    if (never)
+        return known;
     if (!saved.isEmpty()) {
         known.kind = saved["kind"].toString();
         known.command = saved["command"].toString();
@@ -378,6 +381,11 @@ Runner::Known Backend::knownRun(const Local &l, bool *approved) const {
         break;
     }
     return known;
+}
+
+bool Backend::opensDesktop(const Local &l) const {
+    const QJsonObject saved = store.value(l.path, "run").toObject();
+    return !l.info.desktop.isEmpty() && saved["kind"].toString() != "none" && !saved["typed"].toBool();
 }
 
 // ---------------------------------------------------------------- finding out
@@ -703,7 +711,7 @@ void Backend::rebuildRepos() {
         const Cloner::Task task = cloner.tasks.value(r->fullName.toLower());
         const bool mine = r->owner.compare(github.login, Qt::CaseInsensitive) == 0;
         QVariantMap row{{"key", r->key()}, {"name", mine ? r->name : r->fullName}, {"fullName", r->fullName}, {"repoName", r->name},
-                        {"description", r->description}, {"isPrivate", r->isPrivate}, {"archived", r->archived}, {"fork", r->fork},
+                        {"description", r->description}, {"mine", mine}, {"isPrivate", r->isPrivate}, {"archived", r->archived}, {"fork", r->fork},
                         {"language", r->language}, {"pushed", util::ago(r->pushed)}, {"url", r->url}, {"cloneUrl", r->url + ".git"},
                         {"size", util::size(r->sizeKb * 1024)}, {"error", ""}, {"path", ""}, {"place", ""}, {"more", QStringList()},
                         {"percent", 0}, {"picture", picture(clones.isEmpty() ? r->key() : pictureKey(*clones.first()))}};
@@ -740,7 +748,7 @@ void Backend::rebuildRepos() {
 QString Backend::deskText(const Local &l) const {
     const QJsonObject desk = store.value(l.path, "desk").toObject();
     QStringList parts;
-    if (desk["app"].toBool(true) && (!knownRun(l).kind.isEmpty() || !l.info.desktop.isEmpty()))
+    if (desk["app"].toBool(true) && canOpen(l))
         parts << tr("the app");
     if (desk["ai"].toBool(true) && !aiTool().isEmpty())
         parts << ai.name(aiTool());
@@ -794,7 +802,7 @@ void Backend::rebuildProjects() {
             what += ", " + tr("stopped");
         return QVariantMap{{"key", l.path}, {"path", l.path}, {"name", nameOf(l)}, {"place", util::tilde(l.path)},
                            {"what", what}, {"note", status.text}, {"level", status.level}, {"action", status.action},
-                           {"crashed", run.state == "failed"}, {"running", run.active()}, {"canOpen", !known.kind.isEmpty() || !l.info.desktop.isEmpty()},
+                           {"crashed", run.state == "failed"}, {"running", run.active()}, {"canOpen", canOpen(l)}, {"canRun", !known.kind.isEmpty()},
                            {"isPrivate", r && r->isPrivate}, {"collection", collectionOf(l)}, {"picture", picture(pictureKey(l))},
                            {"repo", r ? r->fullName : QString()}, {"inVibe", util::inside(l.path, store.folder())}};
     };
@@ -885,7 +893,7 @@ void Backend::rebuildRunning() {
                             {"memory", run.memory >= 0 && run.active() ? util::size(run.memory) : QString()},
                             {"uptime", run.state == "failed" ? tr("Crashed, exit code %1").arg(run.exitCode)
                                        : run.since ? util::duration(QDateTime::currentSecsSinceEpoch() - run.since) : QString()},
-                            {"canOpen", run.port > 0 || !l.info.desktop.isEmpty()}, {"picture", picture(pictureKey(l))}};
+                            {"canOpen", run.port > 0 || opensDesktop(l)}, {"picture", picture(pictureKey(l))}};
     }
     int active = 0;
     for (const QVariant &row : std::as_const(rows))
@@ -1063,7 +1071,7 @@ void Backend::rebuildProject() {
                   {"isPrivate", r && r->isPrivate}, {"url", r ? r->url : QString()}, {"branch", l->state.branch}, {"git", l->git},
                   {"picture", pictureMap(pic)}, {"gallery", pic.gallery}, {"type", l->info.type}, {"composeFile", l->info.composeFile},
                   {"inVibe", util::inside(l->path, store.folder())}, {"collection", collectionOf(*l)},
-                  {"notes", store.value(l->path, "notes").toString()}, {"canOpen", !known.kind.isEmpty() || !l->info.desktop.isEmpty()}};
+                  {"notes", store.value(l->path, "notes").toString()}, {"canOpen", canOpen(*l)}};
     QStringList branches;
     for (const git::Branch &b : l->state.branches)
         branches << b.name;
@@ -1100,7 +1108,7 @@ void Backend::rebuildProject() {
     const bool dockerStarts = known.kind != "compose" || docker.startsWithComputer;
     p["service"] = QVariantMap{
         {"kind", known.kind}, {"command", known.command}, {"approved", approved}, {"state", run.state}, {"port", run.port ? run.port : known.port},
-        {"text", known.kind.isEmpty() ? tr("Not set up") : run.state == "running" ? tr("Running") : run.state == "starting" ? tr("Starting")
+        {"text", known.kind.isEmpty() ? QString() : run.state == "running" ? tr("Running") : run.state == "starting" ? tr("Starting")
                  : run.state == "failed" ? tr("Crashed, exit code %1").arg(run.exitCode) : tr("Stopped")},
         {"active", run.active()}, {"failed", run.state == "failed"}, {"enabled", run.enabled},
         // Containers follow Docker itself, through their own restart rule.

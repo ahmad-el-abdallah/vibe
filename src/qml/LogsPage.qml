@@ -10,9 +10,9 @@ Item {
         const list = []
         backend.running.count
         for (let i = 0; i < backend.running.count; ++i) list.push({ text: backend.running.get(i).name, value: backend.running.get(i).path })
-        for (let i = 0; i < backend.projects.count; ++i) { const p = backend.projects.get(i); if (p.canOpen && !list.some(c => c.value === p.path)) list.push({ text: p.name, value: p.path }) }
+        for (let i = 0; i < backend.projects.count; ++i) { const p = backend.projects.get(i); if (p.canRun && !list.some(c => c.value === p.path)) list.push({ text: p.name, value: p.path }) }
         const hero = backend.hero
-        if (hero.canOpen && !list.some(c => c.value === hero.path)) list.push({ text: hero.name, value: hero.path })
+        if (hero.canRun && !list.some(c => c.value === hero.path)) list.push({ text: hero.name, value: hero.path })
         if (backend.logPath && !list.some(c => c.value === backend.logPath)) list.push({ text: backend.logPath.startsWith("container:") ? qsTr("One container") : backend.logPath.split("/").pop(), value: backend.logPath })
         return list
     }

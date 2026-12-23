@@ -12,6 +12,7 @@
 
 #include "backend.h"
 #include "redact.h"
+#include "remover.h"
 #include "util.h"
 
 bool Backend::demoOnly() {
@@ -197,7 +198,7 @@ void Backend::openApp(const QString &path) {
     if (!l || demoOnly())
         return;
     touch(path);
-    if (!l->info.desktop.isEmpty()) {
+    if (opensDesktop(*l)) {
         m_launcher->desktopFile(l->info.desktop);
         return;
     }
@@ -267,9 +268,8 @@ void Backend::startWorking(const QString &path) {
     const QJsonObject desk = store.value(path, "desk").toObject();
     bool approved = false;
     const Runner::Known known = knownRun(*l, &approved);
-    const bool canOpen = !known.kind.isEmpty() || !l->info.desktop.isEmpty();
-    const bool app = canOpen && desk["app"].toBool(true);
-    const bool service = app && l->info.desktop.isEmpty();
+    const bool app = canOpen(*l) && desk["app"].toBool(true);
+    const bool service = app && !opensDesktop(*l);
     if (service && !m_runner.state(path).active() && !approved) {
         askRun(path, "desk");
         return;
@@ -389,21 +389,31 @@ void Backend::askRun(const QString &path, const QString &then) {
     const Local *l = local(path);
     if (!l)
         return;
-    const Runner::Known known = knownRun(*l);
+    bool approved = false;
+    const Runner::Known known = knownRun(*l, &approved);
     QVariantList options;
     for (const detect::Run &run : l->info.runs)
         if (run.kind != "desktop")
             options << QVariantMap{{"kind", run.kind}, {"command", run.command}, {"port", run.port}};
     emit runQuestion({{"path", path}, {"place", util::tilde(path)}, {"name", nameOf(*l)}, {"kind", known.kind.isEmpty() ? "command" : known.kind},
-                      {"command", known.command}, {"port", known.port}, {"options", options}, {"then", then}});
+                      {"command", known.command}, {"port", known.port}, {"options", options}, {"approved", approved}, {"opens", opensDesktop(*l)}, {"then", then}});
 }
 
 void Backend::confirmRun(const QString &path, const QString &kind, const QString &command, int port, const QString &then) {
     const Local *l = local(path);
     if (!l || demoOnly())
         return;
+    if (kind == "none") {
+        store.setValue(path, "run", QJsonObject{{"kind", kind}});
+        m_runner.forget(path, [this](const QString &) { afterInspect(); });
+        afterInspect();
+        scheduleRebuild();
+        return;
+    }
     const QString line = command.trimmed();
     QJsonObject run{{"kind", kind}, {"command", line}, {"port", port}};
+    if (kind == "command" && std::none_of(l->info.runs.begin(), l->info.runs.end(), [&](const detect::Run &found) { return found.command == line; }))
+        run["typed"] = true;
     if (kind == "system" || kind == "user") {
         // Only a unit Vibe found itself; the question can't name another one.
         for (const detect::Run &found : l->info.runs)
@@ -419,8 +429,12 @@ void Backend::confirmRun(const QString &path, const QString &kind, const QString
     }
     store.setValue(path, "run", run);
     afterInspect();
-    if (then == "save")
+    if (then == "save") {
+        // The service starts with the computer: it must know the new command.
+        if (kind == "command" && m_runner.state(path).enabled)
+            m_runner.setEnabled(knownRun(*l), true);
         return;
+    }
     if (then == "desk")
         startWorking(path);
     else
@@ -477,7 +491,8 @@ void Backend::waitForPort(const QString &path, int port, int limitMs, std::funct
 }
 
 void Backend::openWhenReady(const QString &path, int port) {
-    waitForPort(path, port, 90000, [this, path, port](bool ready) {
+    // An app with a window of its own never opens a port, so don't wait as long for one.
+    waitForPort(path, port, port || m_runner.state(path).port ? 90000 : 30000, [this, path, port](bool ready) {
         const Runner::State run = m_runner.state(path);
         const Local *l = local(path);
         const QString name = l ? nameOf(*l) : QFileInfo(path).fileName();
@@ -486,7 +501,7 @@ void Backend::openWhenReady(const QString &path, int port) {
         else if (run.state == "failed")
             emit notify(tr("%1 crashed, exit code %2").arg(name).arg(run.exitCode), "bad", "logs", path);
         else if (run.active())
-            emit notify(run.port || port ? tr("%1 is running but does not answer yet").arg(name) : tr("%1 is running, but Vibe does not know its port").arg(name),
+            emit notify(run.port || port ? tr("%1 is running but does not answer yet").arg(name) : tr("%1 is running").arg(name),
                         "info", "logs", path);
     });
 }
@@ -1218,6 +1233,209 @@ void Backend::stopForMove() {
     });
 }
 
+// ---------------------------------------------------------------- deleting
+
+void Backend::prepareRemoval(const QString &path, const QString &fullName) {
+    if (m_removal["state"] == "removing")
+        return;
+    const Local *l = local(path);
+    const Repo *r = fullName.isEmpty() ? nullptr : repo("github.com/" + fullName.toLower());
+    if (!r && l)
+        r = repo(l->repoKey);
+    if (!l && !r)
+        return;
+    const bool mine = r && r->owner.compare(github.login, Qt::CaseInsensitive) == 0 && github.status == GitHub::Connected;
+    QStringList others;
+    if (r)
+        for (const Local *clone : clonesOf(r->key()))
+            if (clone->path != path)
+                others << util::tilde(clone->path);
+    m_removal = {{"path", l ? path : QString()}, {"place", l ? util::tilde(path) : QString()}, {"name", l ? nameOf(*l) : r->name},
+                 {"fullName", r ? r->fullName : QString()}, {"repoName", r ? r->name : QString()}, {"canGitHub", mine}, {"others", others},
+                 {"state", l ? "checking" : "ready"}, {"findings", QVariantList()}, {"blocked", false}, {"canStop", false}, {"refused", false}, {"error", ""}};
+    emit removalChanged();
+    if (m_demo) {
+        demoRemoval();
+        return;
+    }
+    if (!l)
+        return;
+    const Runner::State run = m_runner.state(path);
+    remover::Situation situation{{docker.containers, docker.daemonUp, !docker.engine.isEmpty()}, store.folder(), {}, run.active() && run.kind == "command"};
+    for (const Local &other : std::as_const(locals))
+        situation.projects << other.path;
+    auto *watcher = new QFutureWatcher<QList<mover::Finding>>(this);
+    connect(watcher, &QFutureWatcher<QList<mover::Finding>>::finished, this, [this, watcher, path] {
+        watcher->deleteLater();
+        if (m_removal["path"] != path || m_removal["state"] != "checking")
+            return;
+        QVariantList rows;
+        bool blocked = false, canStop = false;
+        for (const mover::Finding &f : watcher->result()) {
+            rows << QVariantMap{{"id", f.id}, {"title", f.title}, {"detail", f.detail}, {"level", int(f.level)}};
+            blocked |= f.level == mover::Finding::Blocking;
+            canStop |= f.id == "containers" && m_runner.state(path).active();
+        }
+        m_removal["findings"] = rows;
+        m_removal["blocked"] = blocked;
+        m_removal["canStop"] = canStop;
+        m_removal["state"] = "ready";
+        emit removalChanged();
+    });
+    watcher->setFuture(QtConcurrent::run(&m_pool, [path, situation] { return remover::check(path, situation); }));
+}
+
+void Backend::startRemoval(bool folder, bool gitHub, const QString &typedName) {
+    if (demoOnly() || m_removal["state"] != "ready" || !(folder || gitHub))
+        return;
+    const QString path = m_removal["path"].toString(), fullName = m_removal["fullName"].toString();
+    if (folder && (path.isEmpty() || m_removal["blocked"].toBool()))
+        return;
+    // Nothing brings a repository back for sure, so its name is asked for.
+    if (gitHub && (!m_removal["canGitHub"].toBool() || typedName.trimmed() != m_removal["repoName"].toString()))
+        return;
+    m_removal["state"] = "removing";
+    m_removal["error"] = "";
+    m_removal["refused"] = false;
+    emit removalChanged();
+    if (!gitHub) {
+        removeFolder(path, {});
+        return;
+    }
+    QStringList names{fullName}, clones;
+    for (auto it = github.renames.cbegin(); it != github.renames.cend(); ++it)
+        if (it.value().compare(fullName, Qt::CaseInsensitive) == 0)
+            names << it.key();
+    for (const Local *clone : clonesOf("github.com/" + fullName.toLower()))
+        if (!folder || clone->path != path)
+            clones << clone->path;
+    setBusy("remove", true);
+    // GitHub goes first: when it refuses, the folder is still where it was.
+    github.remove(fullName, [this, path, folder, fullName, names, clones](const QString &error, bool refused) {
+        setBusy("remove", false);
+        if (!error.isEmpty()) {
+            m_removal["state"] = "ready";
+            m_removal["error"] = error;
+            m_removal["refused"] = refused;
+            emit removalChanged();
+            return;
+        }
+        auto finish = [this, path, folder, fullName, names] {
+            if (folder) {
+                m_removal["canGitHub"] = false; // done, should the folder fail
+                removeFolder(path, names);
+                return;
+            }
+            m_removal.clear();
+            emit removalChanged();
+            emit notify(tr("%1 is deleted on GitHub").arg(fullName), "good", {}, {});
+            scan();
+        };
+        if (clones.isEmpty()) {
+            finish();
+            return;
+        }
+        work("remove", [clones, names] {
+            for (const QString &clone : clones)
+                remover::disconnect(clone, names);
+            return backup::Outcome{true, {}};
+        }, [finish](const backup::Outcome &) { finish(); });
+    });
+}
+
+void Backend::removeFolder(const QString &path, const QStringList &goneRepo) {
+    auto failed = [this](const QString &error) {
+        m_removal["state"] = "ready";
+        m_removal["error"] = error;
+        emit removalChanged();
+        scan();
+    };
+    setBusy("remove", true);
+    m_runner.forget(path, [this, path, goneRepo, failed](const QString &error) {
+        if (!error.isEmpty()) {
+            setBusy("remove", false);
+            failed(error);
+            return;
+        }
+        auto trashed = std::make_shared<QString>();
+        work("remove", [path, trashed, goneRepo] {
+            const remover::Outcome o = remover::trash(path);
+            *trashed = o.trashed;
+            if (!o.ok && !goneRepo.isEmpty())
+                remover::disconnect(path, goneRepo);
+            return backup::Outcome{o.ok, o.error};
+        }, [this, path, goneRepo, trashed, failed](const backup::Outcome &o) {
+            if (!o.ok) {
+                failed(o.error);
+                return;
+            }
+            // Another project may get this path, and its command was never agreed to.
+            m_removed.insert(path, {*trashed, goneRepo, store.value(path, "run")});
+            store.setValue(path, "run", {});
+            const QString name = m_removal["name"].toString();
+            m_removal.clear();
+            emit removalChanged();
+            if (m_logPath == path)
+                stopLogs();
+            if (m_current == path)
+                m_current.clear();
+            locals.removeIf([&](const Local &l) { return l.path == path; });
+            emit removed(path);
+            emit notify(goneRepo.isEmpty() ? tr("%1 is in the trash").arg(name) : tr("%1 is deleted on GitHub, and its folder is in the trash").arg(name),
+                        "good", trashed->isEmpty() ? QString() : QString("undoRemoval"), path);
+            scheduleRebuild();
+            scan();
+        });
+    });
+}
+
+void Backend::cancelRemoval() {
+    if (m_removal["state"] == "removing" || m_removal.isEmpty())
+        return;
+    m_removal.clear();
+    emit removalChanged();
+}
+
+void Backend::stopForRemoval() {
+    const QString path = m_removal["path"].toString();
+    const Local *l = local(path);
+    if (!l || demoOnly())
+        return;
+    m_removal["state"] = "checking";
+    emit removalChanged();
+    m_runner.stop(knownRun(*l), [this, path, fullName = m_removal["fullName"].toString()](const QString &error) {
+        if (!error.isEmpty())
+            emit notify(error, "bad", {}, {});
+        if (m_removal["path"] == path)
+            prepareRemoval(path, fullName);
+    });
+}
+
+void Backend::allowRemoval() {
+    const QString line = "gh auth refresh --hostname github.com --scopes delete_repo";
+    if (!demoOnly() && !m_launcher->terminalShell(util::home(), line))
+        emit notify(tr("No terminal could be opened. Run this yourself: %1").arg(line), "bad", {}, {});
+}
+
+void Backend::undoRemoval(const QString &path) {
+    if (demoOnly() || !m_removed.contains(path))
+        return;
+    const Removed was = m_removed.value(path);
+    work("remove", [path, was] {
+        const remover::Outcome o = remover::restore(was.trashed, path);
+        if (o.ok && !was.goneRepo.isEmpty())
+            remover::disconnect(path, was.goneRepo);
+        return backup::Outcome{o.ok, o.error};
+    }, [this, path, was](const backup::Outcome &o) {
+        if (o.ok) {
+            m_removed.remove(path);
+            store.setValue(path, "run", was.run);
+        }
+        emit notify(o.ok ? tr("%1 is back").arg(util::tilde(path)) : o.error, o.ok ? "good" : "bad", o.ok ? "open" : "", path);
+        scan();
+    });
+}
+
 // ---------------------------------------------------------------- search
 
 void Backend::search(const QString &typed) {
@@ -1373,6 +1591,8 @@ QString Backend::unfinished() const {
                 return tr("Repositories are still being cloned. Closing Vibe stops that; nothing half-finished is left behind.");
     if (isBusy("move"))
         return tr("A project is being moved. Let it finish first.");
+    if (isBusy("remove"))
+        return tr("A project is being deleted. Let it finish first.");
     for (const QVariant &value : m_busy)
         if (const QString id = value.toString(); id == "commit" || id.startsWith("push:") || id.startsWith("pull:") || id.startsWith("create:"))
             return tr("Git is still working on a project. Let it finish first.");

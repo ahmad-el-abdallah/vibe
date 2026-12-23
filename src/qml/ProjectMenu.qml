@@ -18,6 +18,7 @@ AppMenu {
         if (!inVibe) list.push({ text: qsTr("Move to Vibe"), glyph: "move", act: "move" })
         for (const c of backend.collections)
             list.push({ text: qsTr("In %1").arg(c.name), checked: c.id === collection, glyph: c.icon, act: "collection", id: c.id })
+        list.push({ text: qsTr("Delete"), glyph: "trash", act: "delete", danger: true })
         return list
     }
     onChosen: e => {
@@ -29,6 +30,7 @@ AppMenu {
         else if (e.act === "copy") backend.copy(path, qsTr("Path copied"))
         else if (e.act === "run") backend.askRun(path, "save")
         else if (e.act === "move") window.ask("MoveSheet", { path: path })
+        else if (e.act === "delete") window.ask("DeleteSheet", { path: path, fullName: repo })
         else if (e.act === "collection") backend.putInCollection(path, e.id)
     }
 }

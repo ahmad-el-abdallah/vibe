@@ -29,6 +29,12 @@ struct Situation {
 struct Process { qint64 pid; QString name; };
 // Processes with this folder as their own, or a program or file of it open.
 QList<Process> processesIn(const QString &folder);
+QStringList containersUsing(const QString &folder, const Situation &situation, bool running);
+// Services on this computer whose files name this folder.
+QStringList unitsNaming(const QString &folder);
+// Renames without ever replacing what is at the new name, even if it appears
+// in the last moment. 0, or the error number.
+int renameNew(const QString &from, const QString &to);
 
 QList<Finding> check(const QString &from, const QString &to, const Situation &situation, const std::atomic<bool> *cancel = nullptr);
 
